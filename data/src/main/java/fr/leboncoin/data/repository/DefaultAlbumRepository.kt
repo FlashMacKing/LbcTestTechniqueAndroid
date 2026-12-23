@@ -1,5 +1,6 @@
 package fr.leboncoin.data.repository
 
+import android.util.Log
 import fr.leboncoin.data.database.AlbumDao
 import fr.leboncoin.data.database.AlbumEntity
 import fr.leboncoin.data.mapper.toDomain
@@ -35,7 +36,12 @@ internal class DefaultAlbumRepository @Inject constructor(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
+            Log.w(TAG, "Albums could not be refreshed", e)
             Result.failure(e)
         }
+    }
+
+    private companion object {
+        const val TAG = "AlbumRepository"
     }
 }

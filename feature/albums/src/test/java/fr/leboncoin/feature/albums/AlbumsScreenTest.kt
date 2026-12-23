@@ -1,5 +1,10 @@
 package fr.leboncoin.feature.albums
 
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -32,7 +37,7 @@ class AlbumsScreenTest {
     fun `loading is announced`() {
         show(AlbumsContent.Loading)
 
-        composeRule.onNodeWithContentDescription("Loading albums").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Loading albums").assertIsDisplayed().assert(isPoliteLiveRegion)
     }
 
     @Test
@@ -43,6 +48,31 @@ class AlbumsScreenTest {
 
         assertEquals(listOf(albums[1]), clickedAlbums)
         composeRule.onNodeWithText("Retry").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an album opens when its number is tapped`() {
+        show(AlbumsContent.Albums(albums, updateFailed = false))
+
+        composeRule.onNodeWithText("Track #2", useUnmergedTree = true).performClick()
+
+        assertEquals(listOf(albums[1]), clickedAlbums)
+    }
+
+    @Test
+    fun `a failed update is announced`() {
+        show(AlbumsContent.Albums(albums, updateFailed = true))
+
+        composeRule.onNode(isPoliteLiveRegion).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the refresh button keeps its label while refreshing`() {
+        show(AlbumsContent.Albums(albums, updateFailed = false), isRefreshing = true)
+
+        composeRule.onNodeWithContentDescription("Refresh")
+            .assertHasClickAction()
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Updating"))
     }
 
     @Test
@@ -103,10 +133,13 @@ class AlbumsScreenTest {
 
     private fun topOf(text: String) = composeRule.onNodeWithText(text).getUnclippedBoundsInRoot().top
 
-    private fun show(content: AlbumsContent) = composeRule.setContent {
+    private val isPoliteLiveRegion =
+        SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+
+    private fun show(content: AlbumsContent, isRefreshing: Boolean = false) = composeRule.setContent {
         SparkTheme {
             AlbumsScreen(
-                uiState = AlbumsUiState(content),
+                uiState = AlbumsUiState(content, isRefreshing),
                 onAlbumClick = { clickedAlbums += it },
                 onRefresh = { refreshCount++ },
             )

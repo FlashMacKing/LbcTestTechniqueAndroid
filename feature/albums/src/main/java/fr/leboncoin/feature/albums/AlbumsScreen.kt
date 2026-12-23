@@ -4,10 +4,16 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -21,10 +27,14 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -72,19 +82,16 @@ internal fun AlbumsScreen(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The default insets ignore the camera cutout, which covers content in landscape.
+    val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Scaffold(
         modifier = modifier,
+        contentWindowInsets = insets,
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.albums_title)) },
-                actions = {
-                    IconButtonGhost(
-                        icon = SparkIcons.Refresh,
-                        onClick = onRefresh,
-                        isLoading = uiState.isRefreshing,
-                        contentDescription = stringResource(R.string.albums_refresh),
-                    )
-                },
+                actions = { RefreshButton(isRefreshing = uiState.isRefreshing, onClick = onRefresh) },
+                windowInsets = insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             )
         },
     ) { contentPadding ->
@@ -112,6 +119,28 @@ internal fun AlbumsScreen(
             is AlbumsContent.Albums -> AlbumsList(content, onAlbumClick, onRefresh, contentPadding)
         }
     }
+}
+
+/** Spark drops the label while its button is loading, so the semantics are set here. */
+@Composable
+private fun RefreshButton(isRefreshing: Boolean, onClick: () -> Unit) {
+    val label = stringResource(R.string.albums_refresh)
+    val refreshing = stringResource(R.string.albums_refreshing)
+    IconButtonGhost(
+        icon = SparkIcons.Refresh,
+        onClick = onClick,
+        modifier = Modifier.clearAndSetSemantics {
+            contentDescription = label
+            role = Role.Button
+            if (isRefreshing) stateDescription = refreshing
+            onClick {
+                onClick()
+                true
+            }
+        },
+        isLoading = isRefreshing,
+        contentDescription = label,
+    )
 }
 
 @Composable

@@ -28,6 +28,8 @@ android {
     }
 
     testOptions {
+        // Lets plain JVM tests run code that logs.
+        unitTests.isReturnDefaultValues = true
         unitTests.all {
             // Robolectric reads ~/.m2/settings.xml but does not resolve variables such as ${user.home} in it.
             it.systemProperty("maven.repo.local", "${System.getProperty("user.home")}/.m2/repository")

@@ -3,6 +3,7 @@
     <string name="albums_album_number">Album #%1$d</string>
     <string name="albums_track_number">Track #%1$d</string>
     <string name="albums_refresh">Refresh</string>
+    <string name="albums_refreshing">Updating</string>
     <string name="albums_loading">Loading albums</string>
     <string name="albums_update_failed">Couldn\'t update. Showing saved albums.</string>
     <string name="albums_update_retry">Retry</string>

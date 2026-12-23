@@ -30,9 +30,9 @@ import coil3.request.crossfade
 import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.card.Card
-import com.adevinta.spark.components.chips.ChipTinted
 import com.adevinta.spark.components.placeholder.placeholder
 import com.adevinta.spark.components.placeholder.textPlaceholder
+import com.adevinta.spark.components.tags.TagTinted
 import com.adevinta.spark.components.text.Text
 import fr.leboncoin.domain.model.Album
 
@@ -76,8 +76,9 @@ internal fun AlbumItem(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    ChipTinted(text = stringResource(R.string.albums_album_number, album.albumId))
-                    ChipTinted(text = stringResource(R.string.albums_track_number, album.id))
+                    // Tags, not chips: a Spark chip is always clickable and would swallow the tap.
+                    TagTinted(text = stringResource(R.string.albums_album_number, album.albumId))
+                    TagTinted(text = stringResource(R.string.albums_track_number, album.id))
                 }
             }
         }
@@ -123,10 +124,13 @@ private fun Thumbnail(url: String, modifier: Modifier = Modifier) {
             .crossfade(true)
             .build()
     }
-    AsyncImage(
-        model = request,
-        contentDescription = null,
-        modifier = modifier,
-        contentScale = ContentScale.Crop,
-    )
+    // matchParentSize keeps the loaded image from changing the height of the card.
+    Box(modifier) {
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            modifier = Modifier.matchParentSize(),
+            contentScale = ContentScale.Crop,
+        )
+    }
 }

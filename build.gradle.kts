@@ -29,6 +29,10 @@ kover {
                 classes(
                     "*ComposableSingletons*",
                     "*.BuildConfig",
+                    // Files that hold only composables
+                    "*ScreenKt*",
+                    "*ItemKt*",
+                    "*MessageKt*",
                     "*_Factory",
                     "*_Impl*",
                     "*_Factory$*",
