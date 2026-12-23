@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -86,6 +88,8 @@ private fun ImageError(onRetry: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .background(SparkTheme.colors.neutralContainer)
+            // Keeps Retry reachable when very large text does not fit.
+            .verticalScroll(rememberScrollState())
             .padding(16.dp)
             .semantics { liveRegion = LiveRegionMode.Polite },
         horizontalAlignment = Alignment.CenterHorizontally,

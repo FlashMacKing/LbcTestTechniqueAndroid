@@ -1,10 +1,14 @@
 package fr.leboncoin.androidrecruitmenttestapp
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -12,9 +16,7 @@ import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import fr.leboncoin.data.di.RepositoryModule
-import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.repository.AlbumRepository
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -64,19 +66,46 @@ class AppNavigationTest {
         composeRule.onNodeWithText("title 2").assertIsDisplayed()
     }
 
-    private class FakeAlbumRepository : AlbumRepository {
-        private val albums = List(2) { index ->
-            Album(id = index + 1, albumId = 1, title = "title ${index + 1}", imageUrl = "", thumbnailUrl = "")
+    @Test
+    fun `back returns to the same position in the list`() {
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
+        composeRule.onNodeWithText("title 31").performClick()
+        composeRule.onNodeWithText("Details").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        composeRule.onNodeWithText("title 31").assertIsDisplayed()
+    }
+
+    @Test
+    fun `tapping two albums at once opens only the first`() {
+        val second = composeRule.onNodeWithText("title 2").fetchSemanticsNode()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithText("title 1").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.runOnUiThread { second.config[SemanticsActions.OnClick].action?.invoke() }
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.onNodeWithText("title 1").assertIsDisplayed()
+        composeRule.onNodeWithText("title 2").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithText("Details").assertDoesNotExist()
+    }
+
+    @Test
+    fun `back works during the opening animation, and a second tap keeps the list open`() {
+        composeRule.onNodeWithText("title 1").assertIsDisplayed()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("title 1").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(100)
+        val back = composeRule.onNodeWithContentDescription("Back").fetchSemanticsNode()
+
+        repeat(2) {
+            composeRule.runOnUiThread { back.config[SemanticsActions.OnClick].action?.invoke() }
         }
-        var refreshCount = 0
+        composeRule.mainClock.autoAdvance = true
 
-        override fun observeAlbums() = flowOf(albums)
-
-        override fun observeAlbum(id: Int) = flowOf(albums.find { it.id == id })
-
-        override suspend fun refreshAlbums(): Result<Int> {
-            refreshCount++
-            return Result.success(albums.size)
-        }
+        composeRule.onNodeWithText("Details").assertDoesNotExist()
+        composeRule.onNodeWithText("title 2").assertIsDisplayed()
     }
 }

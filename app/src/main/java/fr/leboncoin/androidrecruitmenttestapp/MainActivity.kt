@@ -19,6 +19,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // Navigation follows its own extras from any intent, and any app can start this activity.
+        // The app has no deep links, so what the intent carries is dropped.
+        intent.replaceExtras(null as Bundle?)
+        intent.data = null
+
         setContent {
             SparkTheme {
                 AppNavHost(
