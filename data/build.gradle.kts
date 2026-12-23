@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.ksp)
     alias(libs.plugins.hilt)
     alias(libs.plugins.kover)
+    alias(libs.plugins.room)
 }
 
 android {
@@ -25,6 +26,17 @@ android {
     buildFeatures {
         buildConfig = true
     }
+
+    testOptions {
+        unitTests.all {
+            // Robolectric reads ~/.m2/settings.xml but does not resolve variables such as ${user.home} in it.
+            it.systemProperty("maven.repo.local", "${System.getProperty("user.home")}/.m2/repository")
+        }
+    }
+}
+
+room {
+    schemaDirectory("$projectDir/schemas")
 }
 
 kotlin {
@@ -49,9 +61,15 @@ dependencies {
     implementation(libs.okhttp.logging)
     implementation(libs.kotlin.serialization.json)
 
+    implementation(libs.androidx.room.runtime)
+    implementation(libs.androidx.room.ktx)
+    ksp(libs.androidx.room.compiler)
+
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.robolectric)
 }
