@@ -1,11 +1,11 @@
 package fr.leboncoin.data.repository
 
 import android.util.Log
-import fr.leboncoin.data.database.AlbumDao
-import fr.leboncoin.data.database.AlbumEntity
+import fr.leboncoin.data.local.AlbumDao
+import fr.leboncoin.data.local.AlbumEntity
 import fr.leboncoin.data.mapper.toDomain
 import fr.leboncoin.data.mapper.toEntity
-import fr.leboncoin.data.network.api.AlbumApiService
+import fr.leboncoin.data.remote.api.AlbumApiService
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.repository.AlbumRepository
 import kotlinx.coroutines.CancellationException

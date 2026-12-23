@@ -1,4 +1,4 @@
-package fr.leboncoin.data.database
+package fr.leboncoin.data.local
 
 import android.database.sqlite.SQLiteConstraintException
 import androidx.room.Room

@@ -7,8 +7,8 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import fr.leboncoin.data.database.AlbumDao
-import fr.leboncoin.data.database.AlbumDatabase
+import fr.leboncoin.data.local.AlbumDao
+import fr.leboncoin.data.local.AlbumDatabase
 import javax.inject.Singleton
 
 @Module

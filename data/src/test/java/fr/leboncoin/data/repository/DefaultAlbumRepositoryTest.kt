@@ -1,9 +1,9 @@
 package fr.leboncoin.data.repository
 
-import fr.leboncoin.data.database.AlbumDao
-import fr.leboncoin.data.database.AlbumEntity
-import fr.leboncoin.data.network.api.AlbumApiService
-import fr.leboncoin.data.network.model.AlbumDto
+import fr.leboncoin.data.local.AlbumDao
+import fr.leboncoin.data.local.AlbumEntity
+import fr.leboncoin.data.remote.api.AlbumApiService
+import fr.leboncoin.data.remote.model.AlbumDto
 import fr.leboncoin.domain.model.Album
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow

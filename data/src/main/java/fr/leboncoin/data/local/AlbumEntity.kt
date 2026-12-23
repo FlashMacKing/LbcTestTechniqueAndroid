@@ -1,4 +1,4 @@
-package fr.leboncoin.data.database
+package fr.leboncoin.data.local
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
