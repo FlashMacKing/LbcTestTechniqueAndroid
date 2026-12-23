@@ -1,17 +1,21 @@
 package fr.leboncoin.feature.albums
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -27,9 +31,15 @@ import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.card.Card
 import com.adevinta.spark.components.chips.ChipTinted
+import com.adevinta.spark.components.placeholder.placeholder
+import com.adevinta.spark.components.placeholder.textPlaceholder
+import com.adevinta.spark.components.text.Text
 import fr.leboncoin.domain.model.Album
 
-@OptIn(ExperimentalSparkApi::class)
+private val ItemSize = 120.dp
+private val TextPadding = 14.dp
+
+@OptIn(ExperimentalSparkApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun AlbumItem(
     album: Album,
@@ -37,56 +47,86 @@ internal fun AlbumItem(
     modifier: Modifier = Modifier,
 ) {
     Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(120.dp)
-            .padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxWidth(),
         onClick = { onClick(album) },
     ) {
-        Row {
-            AsyncImage(
-                model = ImageRequest.Builder(LocalContext.current)
-                    .data(album.thumbnailUrl)
-                    .httpHeaders(
-                        NetworkHeaders.Builder()
-                            .add("User-Agent", "LeboncoinApp/1.0")
-                            .build()
-                    )
-                    .crossfade(true)
-                    .build(),
-                contentDescription = album.title,
+        // Grows with large text instead of cutting it off.
+        Row(Modifier.height(IntrinsicSize.Min)) {
+            Thumbnail(
+                url = album.thumbnailUrl,
                 modifier = Modifier
-                    .fillMaxHeight()
-                    .aspectRatio(1f),
-                contentScale = ContentScale.Crop
+                    .width(ItemSize)
+                    .fillMaxHeight(),
             )
-
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(14.dp),
+                    .heightIn(min = ItemSize)
+                    .padding(TextPadding),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = album.title,
                     style = SparkTheme.typography.caption,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    overflow = TextOverflow.Ellipsis,
                 )
-
-                Spacer(Modifier.weight(1f))
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                FlowRow(
+                    modifier = Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    ChipTinted(
-                        text = stringResource(R.string.albums_album_number, album.albumId)
-                    )
-                    ChipTinted(
-                        text = stringResource(R.string.albums_track_number, album.id)
-                    )
+                    ChipTinted(text = stringResource(R.string.albums_album_number, album.albumId))
+                    ChipTinted(text = stringResource(R.string.albums_track_number, album.id))
                 }
             }
         }
     }
+}
+
+@Composable
+internal fun AlbumItemPlaceholder(modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth()) {
+        Box(
+            Modifier
+                .size(ItemSize)
+                .placeholder(visible = true)
+        )
+        Column(
+            modifier = Modifier.padding(TextPadding),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(16.dp)
+                    .textPlaceholder(visible = true)
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth(fraction = 0.6f)
+                    .height(16.dp)
+                    .textPlaceholder(visible = true)
+            )
+        }
+    }
+}
+
+/** Decorative: the title is read next to it. */
+@Composable
+private fun Thumbnail(url: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val request = remember(context, url) {
+        ImageRequest.Builder(context)
+            .data(url)
+            .httpHeaders(NetworkHeaders.Builder().add("User-Agent", "LeboncoinApp/1.0").build())
+            .crossfade(true)
+            .build()
+    }
+    AsyncImage(
+        model = request,
+        contentDescription = null,
+        modifier = modifier,
+        contentScale = ContentScale.Crop,
+    )
 }
