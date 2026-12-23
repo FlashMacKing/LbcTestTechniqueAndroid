@@ -1,27 +1,79 @@
 package fr.leboncoin.data.repository
 
+import fr.leboncoin.data.database.AlbumDao
+import fr.leboncoin.data.database.AlbumEntity
 import fr.leboncoin.data.network.api.AlbumApiService
 import fr.leboncoin.data.network.model.AlbumDto
 import fr.leboncoin.domain.model.Album
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Test
+import java.io.IOException
 
 class DefaultAlbumRepositoryTest {
 
+    private val dao = FakeAlbumDao()
+
     @Test
-    fun `maps network albums to domain albums`() = runTest {
-        val service = object : AlbumApiService {
-            override suspend fun getAlbums() = listOf(
-                AlbumDto(id = 7, albumId = 2, title = "title", url = "large", thumbnailUrl = "small")
-            )
+    fun `a refresh saves the received albums and returns their count`() = runTest {
+        val repository = repository { listOf(dto(7), dto(8)) }
+
+        val result = repository.refreshAlbums()
+
+        assertEquals(Result.success(2), result)
+        assertEquals(listOf(album(7), album(8)), repository.observeAlbums().first())
+    }
+
+    @Test
+    fun `a failed refresh returns the error and keeps the saved albums`() = runTest {
+        val error = IOException("offline")
+        repository { listOf(dto(1)) }.refreshAlbums()
+        val repository = repository { throw error }
+
+        val result = repository.refreshAlbums()
+
+        assertEquals(Result.failure<Int>(error), result)
+        assertEquals(listOf(album(1)), repository.observeAlbums().first())
+    }
+
+    @Test
+    fun `a cancelled refresh stays cancelled`() {
+        val repository = repository { throw CancellationException() }
+
+        assertThrows(CancellationException::class.java) {
+            runBlocking { repository.refreshAlbums() }
+        }
+    }
+
+    private fun repository(feed: () -> List<AlbumDto>) = DefaultAlbumRepository(
+        albumApiService = object : AlbumApiService {
+            override suspend fun getAlbums() = feed()
+        },
+        albumDao = dao,
+    )
+
+    private fun dto(id: Int) =
+        AlbumDto(id = id, albumId = 2, title = "title", url = "large", thumbnailUrl = "small")
+
+    private fun album(id: Int) =
+        Album(id = id, albumId = 2, title = "title", imageUrl = "large", thumbnailUrl = "small")
+
+    private class FakeAlbumDao : AlbumDao {
+        private val albums = MutableStateFlow(emptyList<AlbumEntity>())
+
+        override fun observeAll() = albums
+
+        override suspend fun insertAll(albums: List<AlbumEntity>) {
+            this.albums.value += albums
         }
 
-        val albums = DefaultAlbumRepository(service).getAlbums()
-
-        assertEquals(
-            listOf(Album(id = 7, albumId = 2, title = "title", imageUrl = "large", thumbnailUrl = "small")),
-            albums,
-        )
+        override suspend fun deleteAll() {
+            albums.value = emptyList()
+        }
     }
 }

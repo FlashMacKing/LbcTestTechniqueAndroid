@@ -18,7 +18,8 @@ fun AlbumsRoute(
     modifier: Modifier = Modifier,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
-    val albums by viewModel.albums.collectAsStateWithLifecycle()
+    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val albums = (uiState.content as? AlbumsContent.Albums)?.albums.orEmpty()
 
     AlbumsScreen(albums = albums, onAlbumClick = onAlbumClick, modifier = modifier)
 }
