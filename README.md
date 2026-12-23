@@ -1,5 +1,7 @@
 # Albums
 
+[![CI](https://github.com/FlashMacKing/LbcTestTechniqueAndroid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FlashMacKing/LbcTestTechniqueAndroid/actions/workflows/ci.yml)
+
 A native Android app that displays albums from a remote JSON feed. It is my solution to the leboncoin Android technical test. The original brief is in [docs/ASSIGNMENT.md](docs/ASSIGNMENT.md).
 
 ## Status
@@ -9,10 +11,10 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 | Album list with images | Done |
 | List kept on rotation, without a new download | Done |
 | Multi-module structure with Hilt | Done |
+| Continuous integration and coverage check | Done |
 | Loading and error messages, offline data | Planned |
 | Detail screen | Planned (placeholder for now) |
 | Favourites | Planned |
-| Continuous integration and coverage check | Planned |
 
 ## Run it
 
@@ -24,8 +26,11 @@ Open the project in Android Studio and run `app`, or use the command line:
 # Install on a connected device or emulator
 ./gradlew :app:installDebug
 
-# Build, run all unit tests and run lint
-./gradlew :app:assembleDebug testDebugUnitTest :domain:test lintDebug
+# Build, run all unit tests, run lint and check coverage
+./gradlew :app:assembleDebug testDebugUnitTest :domain:test lintDebug :koverVerifyLogic
+
+# Optional, once per clone: run the unit tests before each commit
+git config core.hooksPath .githooks
 ```
 
 ## Architecture
@@ -105,6 +110,13 @@ Still open: failures show an empty screen, and the detail activity adds a second
 
 Unit tests currently cover the feed address and parsing, the mapping to domain models, and the ViewModel's success and failure cases. They use small fakes and need no device or network.
 
+| When | What must pass |
+|---|---|
+| Each commit that changes code (local hook) | Unit tests |
+| Each pull request (GitHub Actions) | Build, unit tests, lint and at least 85% coverage of logic |
+
+Coverage counts `:domain`, `:data` and the ViewModels. It leaves out Compose UI, Hilt wiring and generated code, where a percentage says little about quality.
+
 ## AI-assisted workflow
 
 I use Claude Code as an assistant. The project rules are in [CLAUDE.md](CLAUDE.md), and the skills and agents are in [`.claude/`](.claude). I approve each design and plan before it is built.
@@ -120,4 +132,4 @@ graph LR
 - **Skills are repeatable methods:** `design-screen`, `plan-feature`, `feature-slice`, `fix-bug`, `verify-android`, `write-docs`, `submission-check`.
 - **Agents give an independent check of finished work:** `android-reviewer` reads the code, and `device-tester` runs the app.
 
-Small changes skip the steps they do not need. Each change has its own branch and is merged into `main` once its checks pass.
+Small changes skip the steps they do not need. Each change has its own branch and pull request, which I review and merge myself.

@@ -1,0 +1,13 @@
+#!/bin/sh
+# Runs the unit tests when a commit changes code or build files.
+# Enable once per clone: git config core.hooksPath .githooks
+
+if ! git diff --cached --name-only | grep -qE '\.(kt|kts|java|xml|toml|properties|pro)$'; then
+    exit 0
+fi
+
+echo "pre-commit: running unit tests"
+if ! ./gradlew testDebugUnitTest :domain:test --quiet --console=plain; then
+    echo "pre-commit: unit tests failed, commit stopped" >&2
+    exit 1
+fi
