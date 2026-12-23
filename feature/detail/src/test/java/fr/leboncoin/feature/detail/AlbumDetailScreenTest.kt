@@ -1,0 +1,166 @@
+package fr.leboncoin.feature.detail
+
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import coil3.ColorImage
+import coil3.ImageLoader
+import coil3.SingletonImageLoader
+import coil3.annotation.DelicateCoilApi
+import coil3.decode.DataSource
+import coil3.intercept.Interceptor
+import coil3.request.ErrorResult
+import coil3.request.SuccessResult
+import com.adevinta.spark.SparkTheme
+import fr.leboncoin.domain.model.Album
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import java.io.IOException
+
+@OptIn(DelicateCoilApi::class)
+@RunWith(AndroidJUnit4::class)
+class AlbumDetailScreenTest {
+
+    @get:Rule
+    val composeRule = createComposeRule()
+
+    private val album = Album(id = 7, albumId = 3, title = "title", imageUrl = "large", thumbnailUrl = "small")
+    private val availableImages = mutableSetOf("large", "small")
+    private var backCount = 0
+
+    @Before
+    fun setUp() = SingletonImageLoader.setUnsafe(
+        ImageLoader.Builder(ApplicationProvider.getApplicationContext())
+            .components {
+                add(
+                    Interceptor { chain ->
+                        if (chain.request.data in availableImages) {
+                            SuccessResult(ColorImage(), chain.request, DataSource.NETWORK)
+                        } else {
+                            ErrorResult(null, chain.request, IOException("offline"))
+                        }
+                    }
+                )
+            }
+            .build()
+    )
+
+    @After
+    fun tearDown() = SingletonImageLoader.reset()
+
+    @Test
+    fun `shows the title and the numbers`() {
+        show(AlbumDetailUiState.Content(album))
+
+        composeRule.onNodeWithText("title").assertIsDisplayed()
+        composeRule.onNodeWithText("Album #3").assertIsDisplayed()
+        composeRule.onNodeWithText("Track #7").assertIsDisplayed()
+        composeRule.onNodeWithText(IMAGE_ERROR).assertDoesNotExist()
+    }
+
+    @Test
+    fun `keeps the small image when the large one fails`() {
+        availableImages -= "large"
+
+        show(AlbumDetailUiState.Content(album))
+
+        composeRule.onNodeWithText(IMAGE_ERROR).assertDoesNotExist()
+    }
+
+    @Test
+    fun `announces that no image could be loaded and keeps the text`() {
+        availableImages.clear()
+
+        show(AlbumDetailUiState.Content(album))
+
+        composeRule.onNodeWithText(IMAGE_ERROR).assertIsDisplayed()
+        composeRule.onNode(isPoliteLiveRegion).assertIsDisplayed()
+        composeRule.onNodeWithText("title").assertIsDisplayed()
+    }
+
+    @Test
+    fun `retry loads the image again`() {
+        availableImages.clear()
+        show(AlbumDetailUiState.Content(album))
+        composeRule.onNodeWithText("Retry").performClick()
+        composeRule.onNodeWithText(IMAGE_ERROR).assertIsDisplayed()
+
+        availableImages += "large"
+        composeRule.onNodeWithText("Retry").performClick()
+
+        composeRule.onNodeWithText(IMAGE_ERROR).assertDoesNotExist()
+    }
+
+    @Test
+    fun `loading is announced`() {
+        show(AlbumDetailUiState.Loading)
+
+        composeRule.onNodeWithContentDescription("Loading album").assertIsDisplayed()
+        composeRule.onNode(isPoliteLiveRegion).assertIsDisplayed()
+    }
+
+    @Test
+    fun `an unknown album offers a way back`() {
+        show(AlbumDetailUiState.NotFound)
+
+        composeRule.onNodeWithText("Album not found").assertIsDisplayed()
+        composeRule.onNodeWithText("Back to albums").performClick()
+
+        assertEquals(1, backCount)
+    }
+
+    @Test
+    fun `the back arrow goes back`() {
+        show(AlbumDetailUiState.Content(album))
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        assertEquals(1, backCount)
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `narrow screens put the text below the image`() {
+        show(AlbumDetailUiState.Content(album))
+
+        val title = composeRule.onNodeWithText("title").getUnclippedBoundsInRoot()
+        assertEquals(16.dp, title.left)
+        assertTrue(title.top > 368.dp)
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h400dp")
+    fun `wide screens put the text beside the image`() {
+        show(AlbumDetailUiState.Content(album))
+
+        val title = composeRule.onNodeWithText("title").getUnclippedBoundsInRoot()
+        assertTrue(title.left > 176.dp)
+        assertTrue(title.top < 200.dp)
+    }
+
+    private val isPoliteLiveRegion =
+        SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
+
+    private fun show(uiState: AlbumDetailUiState) = composeRule.setContent {
+        SparkTheme { AlbumDetailScreen(uiState = uiState, onBack = { backCount++ }) }
+    }
+
+    private companion object {
+        const val IMAGE_ERROR = "Couldn't load the image"
+    }
+}

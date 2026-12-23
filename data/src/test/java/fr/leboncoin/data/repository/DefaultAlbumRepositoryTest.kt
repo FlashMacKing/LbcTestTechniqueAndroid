@@ -8,6 +8,7 @@ import fr.leboncoin.domain.model.Album
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -27,6 +28,17 @@ class DefaultAlbumRepositoryTest {
 
         assertEquals(Result.success(2), result)
         assertEquals(listOf(album(7), album(8)), repository.observeAlbums().first())
+    }
+
+    @Test
+    fun `observes one album until an update removes it`() = runTest {
+        repository { listOf(dto(7), dto(8)) }.refreshAlbums()
+        val repository = repository { listOf(dto(7)) }
+
+        assertEquals(album(8), repository.observeAlbum(8).first())
+        repository.refreshAlbums()
+
+        assertEquals(null, repository.observeAlbum(8).first())
     }
 
     @Test
@@ -67,6 +79,8 @@ class DefaultAlbumRepositoryTest {
         private val albums = MutableStateFlow(emptyList<AlbumEntity>())
 
         override fun observeAll() = albums
+
+        override fun observeById(id: Int) = albums.map { saved -> saved.find { it.id == id } }
 
         override suspend fun insertAll(albums: List<AlbumEntity>) {
             this.albums.value += albums

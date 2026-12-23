@@ -16,6 +16,7 @@ dependencies {
     kover(project(":domain"))
     kover(project(":data"))
     kover(project(":feature:albums"))
+    kover(project(":feature:detail"))
 }
 
 kover {
@@ -32,6 +33,8 @@ kover {
                     // Files that hold only composables
                     "*ScreenKt*",
                     "*ItemKt*",
+                    "*ImageKt*",
+                    "*NavigationKt*",
                     "*MessageKt*",
                     "*_Factory",
                     "*_Impl*",

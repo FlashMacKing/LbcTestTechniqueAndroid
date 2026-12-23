@@ -15,12 +15,12 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 | Albums saved on the device, available offline and after a restart | Done |
 | Loading, error, empty and update-failed states | Done |
 | Two columns on wide screens | Done |
-| Detail screen | Planned (placeholder for now) |
+| Detail screen, also available offline | Done |
 | Favourites | Planned |
 
-| Albums | Update failed | Nothing saved |
-|---|---|---|
-| <img src="docs/screenshots/offline-albums/albums.png" width="220" alt="List of albums"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="220" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="220" alt="Error message with a Try again button"> |
+| Albums | Details | Update failed | Nothing saved |
+|---|---|---|---|
+| <img src="docs/screenshots/offline-albums/albums.png" width="180" alt="List of albums"> | <img src="docs/screenshots/album-detail/content.png" width="180" alt="Large image, title and numbers of one album"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="180" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="180" alt="Error message with a Try again button"> |
 
 ## Run it
 
@@ -47,7 +47,7 @@ The app has five modules. An arrow means "depends on".
 graph TD
     app[":app<br/>startup, activities, analytics"]
     albums[":feature:albums<br/>list screen and ViewModel"]
-    detail[":feature:detail<br/>detail screen"]
+    detail[":feature:detail<br/>detail screen and ViewModel"]
     data[":data<br/>network, database and repository"]
     domain[":domain<br/>models and contracts"]
 
@@ -56,14 +56,14 @@ graph TD
     app --> data
     app --> domain
     albums --> domain
+    detail --> domain
     data --> domain
 ```
 
 - **`:domain`** is pure Kotlin. It defines `Album` and the `AlbumRepository` contract.
 - **`:data`** implements that contract. Its network and database classes are `internal`, so no other module can use them.
-- **`:feature:albums`** knows only the contract, not where albums come from.
-- **`:feature:detail`** is a placeholder and has no module dependency yet.
-- **`:app`** brings the modules together. Hilt provides the implementation at runtime.
+- **`:feature:albums`** and **`:feature:detail`** know only the contract, not where albums come from. They do not know about each other.
+- **`:app`** brings the modules together and handles navigation. Hilt provides the implementation at runtime.
 
 The app follows Clean Architecture layers, with MVVM inside the presentation layer:
 
@@ -100,7 +100,7 @@ sequenceDiagram
     end
 ```
 
-The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md) and [no paging library yet](docs/adr/0002-no-paging-yet.md).
+The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md), [no paging library yet](docs/adr/0002-no-paging-yet.md) and [one activity with Navigation Compose](docs/adr/0003-one-activity-with-navigation-compose.md).
 
 ## Main choices
 
@@ -108,6 +108,7 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 |---|---|---|
 | Five modules | Boundaries are enforced by the compiler, and each part can be tested alone | More build files than a small app strictly needs |
 | MVVM with `StateFlow` | The ViewModel survives rotation, and the UI always has a current value | Each screen needs explicit state |
+| Navigation Compose | One activity, and Android restores the open screen | One more library |
 | Hilt | Replaces hand-written containers, with errors found at compile time | Generated code adds build time |
 | Room as the source of truth | Albums stay available offline, with one path from data to screen | A database schema to maintain |
 | Separate network, database and domain models | A feed or schema change stays inside `:data` | Small mappers to maintain |
@@ -131,8 +132,8 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 | A failed download showed an empty screen | Error state with a retry, or saved albums with a notice |
 | Tapping an album or track number did nothing | The numbers are tags, so the whole card opens the album |
 | Content could sit under the camera cutout in landscape | The screen respects the cutout |
-
-Still open: the detail activity adds a second launcher icon. It will be fixed with the detail screen.
+| The detail screen added a second launcher icon, and other apps could open it | It is no longer a separate activity |
+| The detail screen never received the chosen album | The album id is part of the route |
 
 ## Tests
 
@@ -140,6 +141,7 @@ All automated tests run on the JVM and need no device or network:
 
 - **Repository and ViewModel:** plain unit tests with small fakes, for every state, retries and cancellation
 - **Database and screens:** tests on real Room and Compose code with Robolectric, including one and two columns
+- **Navigation:** the real activity with a fake repository, including when it is recreated
 - **Network:** the feed address and parsing, with a canned response
 
 | When | What must pass |

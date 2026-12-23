@@ -1,6 +1,5 @@
 package fr.leboncoin.androidrecruitmenttestapp
 
-import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -8,7 +7,6 @@ import androidx.activity.enableEdgeToEdge
 import com.adevinta.spark.SparkTheme
 import dagger.hilt.android.AndroidEntryPoint
 import fr.leboncoin.androidrecruitmenttestapp.analytics.AnalyticsHelper
-import fr.leboncoin.feature.albums.AlbumsRoute
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -21,12 +19,17 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        // Navigation follows its own extras from any intent, and any app can start this activity.
+        // The app has no deep links, so what the intent carries is dropped.
+        intent.replaceExtras(null as Bundle?)
+        intent.data = null
+
         setContent {
             SparkTheme {
-                AlbumsRoute(
-                    onAlbumClick = { album ->
+                AppNavHost(
+                    onAlbumOpened = { album ->
                         analyticsHelper.trackSelection(album.id.toString())
-                        startActivity(Intent(this, DetailsActivity::class.java))
+                        analyticsHelper.trackScreenView("Details")
                     },
                 )
             }

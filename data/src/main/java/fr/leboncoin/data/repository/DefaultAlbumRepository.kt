@@ -28,6 +28,10 @@ internal class DefaultAlbumRepository @Inject constructor(
         .map { albums -> albums.map(AlbumEntity::toDomain) }
         .flowOn(Dispatchers.Default)
 
+    override fun observeAlbum(id: Int): Flow<Album?> = albumDao.observeById(id)
+        .distinctUntilChanged()
+        .map { it?.toDomain() }
+
     override suspend fun refreshAlbums(): Result<Int> = withContext(Dispatchers.Default) {
         try {
             val albums = albumApiService.getAlbums().map { it.toEntity() }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- One launcher icon in debug builds too. LeakCanary reads this and still opens from its notification. -->
+    <bool name="leak_canary_add_launcher_icon" tools:ignore="UnusedResources">false</bool>
+</resources>
