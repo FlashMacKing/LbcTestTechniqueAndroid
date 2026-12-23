@@ -1,4 +1,4 @@
-package fr.leboncoin.feature.albums
+package fr.leboncoin.core.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,9 +18,9 @@ import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.SparkIcon
 
-/** Fills the screen when there are no albums to show. Scrolls when large text does not fit. */
+/** Fills the screen when there is no content to show. Scrolls when large text does not fit. */
 @Composable
-internal fun AlbumsMessage(
+fun ScreenMessage(
     icon: SparkIcon,
     title: String,
     message: String,

@@ -23,5 +23,6 @@ rootProject.name = "Android RecruitmentTest App"
 include(":app")
 include(":data")
 include(":domain")
+include(":core:ui")
 include(":feature:albums")
 include(":feature:detail")

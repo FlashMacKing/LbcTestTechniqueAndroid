@@ -7,7 +7,8 @@ Android app that lists albums from a JSON feed. The requirements are in `docs/AS
 | Module | Holds | May depend on |
 |---|---|---|
 | `:app` | Startup, activities, navigation, analytics | every module |
-| `:feature:*` | One screen each: composables and ViewModel | `:domain` |
+| `:feature:*` | One screen each: composables and ViewModel | `:domain`, `:core:ui` |
+| `:core:ui` | Composables shared by several features, no logic | nothing |
 | `:data` | Repository implementation, network, storage | `:domain` |
 | `:domain` | Models and repository contracts, pure Kotlin | nothing |
 

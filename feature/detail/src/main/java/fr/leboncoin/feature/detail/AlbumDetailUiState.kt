@@ -10,5 +10,5 @@ sealed interface AlbumDetailUiState {
     /** The album is not saved, or an update removed it. */
     data object NotFound : AlbumDetailUiState
 
-    data class Content(val album: Album) : AlbumDetailUiState
+    data class Content(val album: Album, val isFavorite: Boolean) : AlbumDetailUiState
 }

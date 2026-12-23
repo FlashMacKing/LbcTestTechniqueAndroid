@@ -1,10 +1,16 @@
 package fr.leboncoin.feature.detail
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -65,7 +71,7 @@ class AlbumDetailScreenTest {
 
     @Test
     fun `shows the title and the numbers`() {
-        show(AlbumDetailUiState.Content(album))
+        show(AlbumDetailUiState.Content(album, isFavorite = false))
 
         composeRule.onNodeWithText("title").assertIsDisplayed()
         composeRule.onNodeWithText("Album #3").assertIsDisplayed()
@@ -77,7 +83,7 @@ class AlbumDetailScreenTest {
     fun `keeps the small image when the large one fails`() {
         availableImages -= "large"
 
-        show(AlbumDetailUiState.Content(album))
+        show(AlbumDetailUiState.Content(album, isFavorite = false))
 
         composeRule.onNodeWithText(IMAGE_ERROR).assertDoesNotExist()
     }
@@ -86,7 +92,7 @@ class AlbumDetailScreenTest {
     fun `announces that no image could be loaded and keeps the text`() {
         availableImages.clear()
 
-        show(AlbumDetailUiState.Content(album))
+        show(AlbumDetailUiState.Content(album, isFavorite = false))
 
         composeRule.onNodeWithText(IMAGE_ERROR).assertIsDisplayed()
         composeRule.onNode(isPoliteLiveRegion).assertIsDisplayed()
@@ -96,7 +102,7 @@ class AlbumDetailScreenTest {
     @Test
     fun `retry loads the image again`() {
         availableImages.clear()
-        show(AlbumDetailUiState.Content(album))
+        show(AlbumDetailUiState.Content(album, isFavorite = false))
         composeRule.onNodeWithText("Retry").performClick()
         composeRule.onNodeWithText(IMAGE_ERROR).assertIsDisplayed()
 
@@ -125,8 +131,32 @@ class AlbumDetailScreenTest {
     }
 
     @Test
+    fun `the heart adds and removes the favourite`() {
+        var isFavorite by mutableStateOf(false)
+        composeRule.setContent {
+            SparkTheme {
+                AlbumDetailScreen(
+                    uiState = AlbumDetailUiState.Content(album, isFavorite),
+                    onBack = {},
+                    onFavoriteChange = { isFavorite = it },
+                )
+            }
+        }
+
+        composeRule.onNodeWithContentDescription("Favourite: title").assertIsOff().performClick().assertIsOn()
+        composeRule.onNodeWithContentDescription("Favourite: title").performClick().assertIsOff()
+    }
+
+    @Test
+    fun `an unknown album has no heart`() {
+        show(AlbumDetailUiState.NotFound)
+
+        composeRule.onNode(isToggleable()).assertDoesNotExist()
+    }
+
+    @Test
     fun `the back arrow goes back`() {
-        show(AlbumDetailUiState.Content(album))
+        show(AlbumDetailUiState.Content(album, isFavorite = false))
 
         composeRule.onNodeWithContentDescription("Back").performClick()
 
@@ -136,7 +166,7 @@ class AlbumDetailScreenTest {
     @Test
     @Config(qualifiers = "w400dp-h800dp")
     fun `narrow screens put the text below the image`() {
-        show(AlbumDetailUiState.Content(album))
+        show(AlbumDetailUiState.Content(album, isFavorite = false))
 
         val title = composeRule.onNodeWithText("title").getUnclippedBoundsInRoot()
         assertEquals(16.dp, title.left)
@@ -146,7 +176,7 @@ class AlbumDetailScreenTest {
     @Test
     @Config(qualifiers = "w600dp-h400dp")
     fun `wide screens put the text beside the image`() {
-        show(AlbumDetailUiState.Content(album))
+        show(AlbumDetailUiState.Content(album, isFavorite = false))
 
         val title = composeRule.onNodeWithText("title").getUnclippedBoundsInRoot()
         assertTrue(title.left > 176.dp)
@@ -157,7 +187,13 @@ class AlbumDetailScreenTest {
         SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
 
     private fun show(uiState: AlbumDetailUiState) = composeRule.setContent {
-        SparkTheme { AlbumDetailScreen(uiState = uiState, onBack = { backCount++ }) }
+        SparkTheme {
+            AlbumDetailScreen(
+                uiState = uiState,
+                onBack = { backCount++ },
+                onFavoriteChange = {},
+            )
+        }
     }
 
     private companion object {

@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -44,14 +45,18 @@ import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.appbar.TopAppBar
 import com.adevinta.spark.components.buttons.ButtonGhost
 import com.adevinta.spark.components.buttons.ButtonIntent
+import com.adevinta.spark.components.chips.ChipSelectable
 import com.adevinta.spark.components.iconbuttons.IconButtonGhost
 import com.adevinta.spark.components.scaffold.Scaffold
 import com.adevinta.spark.components.surface.Surface
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.ImageOutline
+import com.adevinta.spark.icons.LikeFill
+import com.adevinta.spark.icons.LikeOutline
 import com.adevinta.spark.icons.Refresh
 import com.adevinta.spark.icons.SparkIcons
 import com.adevinta.spark.icons.WarningOutline
+import fr.leboncoin.core.ui.ScreenMessage
 import fr.leboncoin.domain.model.Album
 
 private val ScreenPadding = 16.dp
@@ -70,6 +75,8 @@ fun AlbumsRoute(
         uiState = uiState,
         onAlbumClick = onAlbumClick,
         onRefresh = viewModel::refresh,
+        onFavoriteChange = viewModel::setFavorite,
+        onOnlyFavoritesChange = viewModel::setOnlyFavorites,
         modifier = modifier,
     )
 }
@@ -80,6 +87,8 @@ internal fun AlbumsScreen(
     uiState: AlbumsUiState,
     onAlbumClick: (Album) -> Unit,
     onRefresh: () -> Unit,
+    onFavoriteChange: (id: Int, isFavorite: Boolean) -> Unit,
+    onOnlyFavoritesChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The default insets ignore the camera cutout, which covers content in landscape.
@@ -98,7 +107,7 @@ internal fun AlbumsScreen(
         when (val content = uiState.content) {
             AlbumsContent.Loading -> LoadingAlbums(contentPadding)
 
-            AlbumsContent.Error -> AlbumsMessage(
+            AlbumsContent.Error -> ScreenMessage(
                 icon = SparkIcons.WarningOutline,
                 title = stringResource(R.string.albums_error_title),
                 message = stringResource(R.string.albums_error_message),
@@ -107,7 +116,7 @@ internal fun AlbumsScreen(
                 modifier = Modifier.padding(contentPadding),
             )
 
-            AlbumsContent.Empty -> AlbumsMessage(
+            AlbumsContent.Empty -> ScreenMessage(
                 icon = SparkIcons.ImageOutline,
                 title = stringResource(R.string.albums_empty_title),
                 message = stringResource(R.string.albums_empty_message),
@@ -116,7 +125,14 @@ internal fun AlbumsScreen(
                 modifier = Modifier.padding(contentPadding),
             )
 
-            is AlbumsContent.Albums -> AlbumsList(content, onAlbumClick, onRefresh, contentPadding)
+            is AlbumsContent.Albums -> AlbumsList(
+                content = content,
+                onAlbumClick = onAlbumClick,
+                onRetry = onRefresh,
+                onFavoriteChange = onFavoriteChange,
+                onOnlyFavoritesChange = onOnlyFavoritesChange,
+                contentPadding = contentPadding,
+            )
         }
     }
 }
@@ -148,27 +164,54 @@ private fun AlbumsList(
     content: AlbumsContent.Albums,
     onAlbumClick: (Album) -> Unit,
     onRetry: () -> Unit,
+    onFavoriteChange: (id: Int, isFavorite: Boolean) -> Unit,
+    onOnlyFavoritesChange: (Boolean) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val layoutDirection = LocalLayoutDirection.current
+    val sidePadding = Modifier.padding(
+        start = contentPadding.calculateStartPadding(layoutDirection) + ScreenPadding,
+        end = contentPadding.calculateEndPadding(layoutDirection) + ScreenPadding,
+    )
+    // One state per list, so turning the filter off returns to the same position.
+    val allState = rememberLazyGridState()
+    val favoritesState = rememberLazyGridState()
     Column(Modifier.padding(top = contentPadding.calculateTopPadding())) {
         if (content.updateFailed) {
-            UpdateFailedNotice(
-                onRetry = onRetry,
-                modifier = Modifier.padding(
-                    start = contentPadding.calculateStartPadding(layoutDirection) + ScreenPadding,
-                    end = contentPadding.calculateEndPadding(layoutDirection) + ScreenPadding,
-                ),
+            UpdateFailedNotice(onRetry = onRetry, modifier = sidePadding)
+        }
+        ChipSelectable(
+            selected = content.onlyFavorites,
+            onClick = { onOnlyFavoritesChange(!content.onlyFavorites) },
+            text = stringResource(R.string.albums_only_favorites),
+            modifier = sidePadding,
+            leadingIcon = if (content.onlyFavorites) SparkIcons.LikeFill else SparkIcons.LikeOutline,
+        )
+        if (content.albums.isEmpty()) {
+            ScreenMessage(
+                icon = SparkIcons.LikeOutline,
+                title = stringResource(R.string.albums_no_favorites_title),
+                message = stringResource(R.string.albums_no_favorites_message),
+                action = stringResource(R.string.albums_no_favorites_action),
+                onAction = { onOnlyFavoritesChange(false) },
+                modifier = sidePadding.padding(bottom = contentPadding.calculateBottomPadding()),
             )
+            return@Column
         }
         LazyVerticalGrid(
             columns = albumColumns(),
+            state = if (content.onlyFavorites) favoritesState else allState,
             contentPadding = gridPadding(contentPadding),
             horizontalArrangement = Arrangement.spacedBy(ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(ScreenPadding),
         ) {
             items(items = content.albums, key = Album::id) { album ->
-                AlbumItem(album = album, onClick = onAlbumClick)
+                AlbumItem(
+                    album = album,
+                    isFavorite = album.id in content.favoriteIds,
+                    onClick = onAlbumClick,
+                    onFavoriteChange = { onFavoriteChange(album.id, it) },
+                )
             }
         }
     }
@@ -255,7 +298,12 @@ private fun LoadingPreview() = ScreenPreview(AlbumsUiState(isRefreshing = true))
 @Preview(widthDp = 800, heightDp = 360)
 @Composable
 private fun AlbumsPreview() =
-    ScreenPreview(AlbumsUiState(AlbumsContent.Albums(previewAlbums, updateFailed = false)))
+    ScreenPreview(AlbumsUiState(AlbumsContent.Albums(previewAlbums, updateFailed = false, favoriteIds = setOf(1, 3))))
+
+@Preview
+@Composable
+private fun NoFavoritesPreview() =
+    ScreenPreview(AlbumsUiState(AlbumsContent.Albums(emptyList(), updateFailed = false, onlyFavorites = true)))
 
 @Preview(fontScale = 1.3f)
 @Composable
@@ -272,5 +320,13 @@ private fun EmptyPreview() = ScreenPreview(AlbumsUiState(AlbumsContent.Empty))
 
 @Composable
 private fun ScreenPreview(uiState: AlbumsUiState) {
-    SparkTheme { AlbumsScreen(uiState = uiState, onAlbumClick = {}, onRefresh = {}) }
+    SparkTheme {
+        AlbumsScreen(
+            uiState = uiState,
+            onAlbumClick = {},
+            onRefresh = {},
+            onFavoriteChange = { _, _ -> },
+            onOnlyFavoritesChange = {},
+        )
+    }
 }

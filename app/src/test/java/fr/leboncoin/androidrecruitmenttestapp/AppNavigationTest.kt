@@ -2,6 +2,7 @@ package fr.leboncoin.androidrecruitmenttestapp
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -17,6 +18,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import fr.leboncoin.data.di.RepositoryModule
 import fr.leboncoin.domain.repository.AlbumRepository
+import fr.leboncoin.domain.repository.FavoriteRepository
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +41,22 @@ class AppNavigationTest {
 
     @BindValue
     val repository: AlbumRepository = fakeRepository
+
+    @BindValue
+    val favorites: FavoriteRepository = FakeFavoriteRepository()
+
+    @Test
+    fun `a favourite added in the details appears in the filtered list`() {
+        composeRule.onNodeWithText("title 2").performClick()
+        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        composeRule.onNodeWithContentDescription("Favourite: title 2").assertIsOn()
+        composeRule.onNodeWithText("Favourites").performClick()
+
+        composeRule.onNodeWithText("title 2").assertIsDisplayed()
+        composeRule.onNodeWithText("title 1").assertDoesNotExist()
+    }
 
     @Test
     fun `an album opens its own details, and back returns to the list`() {

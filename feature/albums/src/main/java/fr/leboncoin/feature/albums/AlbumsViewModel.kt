@@ -1,10 +1,12 @@
 package fr.leboncoin.feature.albums
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.repository.AlbumRepository
+import fr.leboncoin.domain.repository.FavoriteRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,13 +18,23 @@ import javax.inject.Inject
 @HiltViewModel
 class AlbumsViewModel @Inject constructor(
     private val repository: AlbumRepository,
+    private val favoriteRepository: FavoriteRepository,
+    private val savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
     private val refreshState = MutableStateFlow(RefreshState())
 
     val uiState: StateFlow<AlbumsUiState> =
-        combine(repository.observeAlbums(), refreshState) { albums, refresh ->
-            AlbumsUiState(content = contentOf(albums, refresh), isRefreshing = refresh.isRunning)
+        combine(
+            repository.observeAlbums(),
+            favoriteRepository.observeFavoriteIds(),
+            savedStateHandle.getStateFlow(ONLY_FAVORITES, false),
+            refreshState,
+        ) { albums, favoriteIds, onlyFavorites, refresh ->
+            AlbumsUiState(
+                content = contentOf(albums, favoriteIds, onlyFavorites, refresh),
+                isRefreshing = refresh.isRunning,
+            )
         }.stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
@@ -43,10 +55,29 @@ class AlbumsViewModel @Inject constructor(
         }
     }
 
-    private fun contentOf(albums: List<Album>, refresh: RefreshState): AlbumsContent {
+    fun setFavorite(id: Int, isFavorite: Boolean) {
+        viewModelScope.launch { favoriteRepository.setFavorite(id, isFavorite) }
+    }
+
+    /** Kept in the saved state, so the filter survives process death. */
+    fun setOnlyFavorites(onlyFavorites: Boolean) {
+        savedStateHandle[ONLY_FAVORITES] = onlyFavorites
+    }
+
+    private fun contentOf(
+        albums: List<Album>,
+        favoriteIds: Set<Int>,
+        onlyFavorites: Boolean,
+        refresh: RefreshState,
+    ): AlbumsContent {
         val failed = refresh.lastResult?.isFailure == true
         return when {
-            albums.isNotEmpty() -> AlbumsContent.Albums(albums, updateFailed = failed)
+            albums.isNotEmpty() -> AlbumsContent.Albums(
+                albums = if (onlyFavorites) albums.filter { it.id in favoriteIds } else albums,
+                updateFailed = failed,
+                favoriteIds = favoriteIds,
+                onlyFavorites = onlyFavorites,
+            )
             refresh.isRunning -> AlbumsContent.Loading
             failed -> AlbumsContent.Error
             refresh.lastResult?.getOrNull() == 0 -> AlbumsContent.Empty
@@ -62,5 +93,6 @@ class AlbumsViewModel @Inject constructor(
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
+        const val ONLY_FAVORITES = "onlyFavorites"
     }
 }

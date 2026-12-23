@@ -16,6 +16,7 @@ import dagger.hilt.android.testing.HiltTestApplication
 import dagger.hilt.android.testing.UninstallModules
 import fr.leboncoin.data.di.RepositoryModule
 import fr.leboncoin.domain.repository.AlbumRepository
+import fr.leboncoin.domain.repository.FavoriteRepository
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +36,9 @@ class AppLaunchTest {
 
     @BindValue
     val repository: AlbumRepository = FakeAlbumRepository()
+
+    @BindValue
+    val favorites: FavoriteRepository = FakeFavoriteRepository()
 
     /** The extras are the ones Navigation uses for its own deep links. */
     @Test
