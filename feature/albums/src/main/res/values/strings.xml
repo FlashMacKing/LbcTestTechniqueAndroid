@@ -1,0 +1,4 @@
+<resources>
+    <string name="albums_album_number">Album #%1$d</string>
+    <string name="albums_track_number">Track #%1$d</string>
+</resources>
