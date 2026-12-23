@@ -37,7 +37,8 @@ class AlbumsViewModel @Inject constructor(
             )
         }.stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            // Keeps following the database behind the details, so the list never returns with an old heart.
+            started = SharingStarted.Lazily,
             // Shown until the database answers. A refresh is already running by then.
             initialValue = AlbumsUiState(AlbumsContent.Loading, isRefreshing = true),
         )
@@ -92,7 +93,6 @@ class AlbumsViewModel @Inject constructor(
     )
 
     private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5_000L
         const val ONLY_FAVORITES = "onlyFavorites"
     }
 }

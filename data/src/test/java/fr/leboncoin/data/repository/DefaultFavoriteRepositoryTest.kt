@@ -8,14 +8,19 @@ import fr.leboncoin.data.local.AlbumDatabase
 import fr.leboncoin.data.local.AlbumEntity
 import fr.leboncoin.data.local.FavoriteDao
 import fr.leboncoin.data.local.FavoriteEntity
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
 class DefaultFavoriteRepositoryTest {
 
@@ -54,6 +59,28 @@ class DefaultFavoriteRepositoryTest {
         )
 
         assertEquals(setOf(1, 2), repository.observeFavoriteIds().first())
+    }
+
+    @Test
+    fun `leaving the screen does not interrupt the save`() = runTest {
+        val diskReady = CompletableDeferred<Unit>()
+        val saved = mutableListOf<Int>()
+        val slowDisk = object : FavoriteDao {
+            override fun observeIds() = flowOf(emptyList<Int>())
+            override suspend fun add(favorite: FavoriteEntity) {
+                diskReady.await()
+                saved += favorite.id
+            }
+            override suspend fun remove(id: Int) = Unit
+        }
+        val save = launch { DefaultFavoriteRepository(slowDisk).setFavorite(1, isFavorite = true) }
+        runCurrent()
+
+        save.cancel()
+        diskReady.complete(Unit)
+        save.join()
+
+        assertEquals(listOf(1), saved)
     }
 
     @Test

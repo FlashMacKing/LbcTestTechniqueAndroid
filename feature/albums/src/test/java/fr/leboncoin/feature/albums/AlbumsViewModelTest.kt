@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -171,6 +173,20 @@ class AlbumsViewModelTest {
         val restored = observedViewModel()
 
         assertEquals(true, restored.shownAlbums().onlyFavorites)
+    }
+
+    @Test
+    fun `a favourite changed during a long visit to the details is already up to date on return`() = runTest {
+        repository.saved.value = albums
+        val viewModel = AlbumsViewModel(repository, favorites, savedState)
+        val list = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        list.cancel()
+        advanceTimeBy(60_000)
+
+        favorites.ids.value = setOf(1)
+        runCurrent()
+
+        assertEquals(setOf(1), viewModel.shownAlbums().favoriteIds)
     }
 
     private fun AlbumsViewModel.shownAlbums() = uiState.value.content as AlbumsContent.Albums

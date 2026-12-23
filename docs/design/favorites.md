@@ -22,6 +22,8 @@ Status: approved, 2026-12-23
 
 Loading, error and empty feed show no hearts and no filter, because there are no albums to act on. A failed update keeps its notice, with the filter on or off. Favourites work the same offline.
 
+A favourite that cannot be saved, for example on a full disk, leaves the heart unchanged and is logged.
+
 ## Interactions
 
 - **Heart:** adds or removes the favourite, on both screens. It does not open the album.
@@ -42,7 +44,7 @@ Loading, error and empty feed show no hearts and no filter, because there are no
 ## Accessibility
 
 - Each heart is read with the title of its album, and as checked or not checked.
-- The filter is read as checked or not checked.
+- The filter is read as selected or not selected.
 - All touch targets are at least 48 dp.
 - Cards grow with large text, and the heart stays visible at font scale 1.3.
 

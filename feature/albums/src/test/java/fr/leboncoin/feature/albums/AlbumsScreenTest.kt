@@ -9,8 +9,10 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -83,7 +85,7 @@ class AlbumsScreenTest {
     fun `the filter can be turned on`() {
         show(AlbumsContent.Albums(albums, updateFailed = false))
 
-        composeRule.onNodeWithText("Favourites").performClick()
+        composeRule.onNodeWithText("Favourites").assertIsNotSelected().performClick()
 
         assertEquals(listOf(true), filterChanges)
     }
@@ -96,6 +98,35 @@ class AlbumsScreenTest {
         composeRule.onNodeWithText("Show all albums").performClick()
 
         assertEquals(listOf(false), filterChanges)
+    }
+
+    @Test
+    fun `the filter keeps the failed update notice`() {
+        show(AlbumsContent.Albums(albums, updateFailed = true, favoriteIds = setOf(1, 2), onlyFavorites = true))
+
+        composeRule.onNodeWithText("Favourites").assertIsSelected()
+        composeRule.onNodeWithText("Retry").assertIsDisplayed()
+    }
+
+    @Test
+    fun `there is no filter without albums`() {
+        var content: AlbumsContent by mutableStateOf(AlbumsContent.Loading)
+        composeRule.setContent {
+            SparkTheme {
+                AlbumsScreen(
+                    uiState = AlbumsUiState(content),
+                    onAlbumClick = {},
+                    onRefresh = {},
+                    onFavoriteChange = { _, _ -> },
+                    onOnlyFavoritesChange = {},
+                )
+            }
+        }
+
+        listOf(AlbumsContent.Loading, AlbumsContent.Error, AlbumsContent.Empty).forEach {
+            content = it
+            composeRule.onNodeWithText("Favourites").assertDoesNotExist()
+        }
     }
 
     @Test

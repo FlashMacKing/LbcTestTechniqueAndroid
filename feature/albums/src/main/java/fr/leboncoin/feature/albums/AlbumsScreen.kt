@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -184,7 +185,7 @@ private fun AlbumsList(
             selected = content.onlyFavorites,
             onClick = { onOnlyFavoritesChange(!content.onlyFavorites) },
             text = stringResource(R.string.albums_only_favorites),
-            modifier = sidePadding,
+            modifier = sidePadding.padding(vertical = 2.dp),
             leadingIcon = if (content.onlyFavorites) SparkIcons.LikeFill else SparkIcons.LikeOutline,
         )
         if (content.albums.isEmpty()) {
@@ -201,7 +202,7 @@ private fun AlbumsList(
         LazyVerticalGrid(
             columns = albumColumns(),
             state = if (content.onlyFavorites) favoritesState else allState,
-            contentPadding = gridPadding(contentPadding),
+            contentPadding = gridPadding(contentPadding, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(ScreenPadding),
         ) {
@@ -276,11 +277,11 @@ private fun albumColumns(): GridCells {
 
 /** The top inset is applied outside the grid, so that the notice sits between the bar and the grid. */
 @Composable
-private fun gridPadding(contentPadding: PaddingValues): PaddingValues {
+private fun gridPadding(contentPadding: PaddingValues, top: Dp = ScreenPadding): PaddingValues {
     val layoutDirection = LocalLayoutDirection.current
     return PaddingValues(
         start = contentPadding.calculateStartPadding(layoutDirection) + ScreenPadding,
-        top = ScreenPadding,
+        top = top,
         end = contentPadding.calculateEndPadding(layoutDirection) + ScreenPadding,
         bottom = contentPadding.calculateBottomPadding() + ScreenPadding,
     )

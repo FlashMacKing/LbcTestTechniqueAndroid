@@ -74,6 +74,17 @@ class AppNavigationTest {
     }
 
     @Test
+    fun `the filter stays on when the activity is recreated`() {
+        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
+        composeRule.onNodeWithText("Favourites").performClick()
+
+        composeRule.activityRule.scenario.recreate()
+
+        composeRule.onNodeWithText("title 2").assertIsDisplayed()
+        composeRule.onNodeWithText("title 1").assertDoesNotExist()
+    }
+
+    @Test
     fun `the same album stays open when the activity is recreated`() {
         composeRule.onNodeWithText("title 2").performClick()
         composeRule.onNodeWithText("Details").assertIsDisplayed()
