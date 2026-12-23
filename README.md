@@ -16,11 +16,11 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 | Loading, error, empty and update-failed states | Done |
 | Two columns on wide screens | Done |
 | Detail screen, also available offline | Done |
-| Favourites | Planned |
+| Favourites on both screens, with a filter | Done |
 
-| Albums | Details | Update failed | Nothing saved |
-|---|---|---|---|
-| <img src="docs/screenshots/offline-albums/albums.png" width="180" alt="List of albums"> | <img src="docs/screenshots/album-detail/content.png" width="180" alt="Large image, title and numbers of one album"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="180" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="180" alt="Error message with a Try again button"> |
+| Albums | Only favourites | Details | Update failed | Nothing saved |
+|---|---|---|---|---|
+| <img src="docs/screenshots/favorites/list.png" width="150" alt="List of albums with hearts"> | <img src="docs/screenshots/favorites/filter.png" width="150" alt="List filtered to the favourites"> | <img src="docs/screenshots/favorites/detail.png" width="150" alt="Large image, title and numbers of one album, with a filled heart"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="150" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="150" alt="Error message with a Try again button"> |
 
 ## Run it
 
@@ -41,13 +41,14 @@ git config core.hooksPath .githooks
 
 ## Architecture
 
-The app has five modules. An arrow means "depends on".
+The app has six modules. An arrow means "depends on".
 
 ```mermaid
 graph TD
     app[":app<br/>startup, activities, analytics"]
     albums[":feature:albums<br/>list screen and ViewModel"]
     detail[":feature:detail<br/>detail screen and ViewModel"]
+    ui[":core:ui<br/>shared composables"]
     data[":data<br/>network, database and repository"]
     domain[":domain<br/>models and contracts"]
 
@@ -55,21 +56,24 @@ graph TD
     app --> detail
     app --> data
     app --> domain
+    albums --> ui
+    detail --> ui
     albums --> domain
     detail --> domain
     data --> domain
 ```
 
-- **`:domain`** is pure Kotlin. It defines `Album` and the `AlbumRepository` contract.
-- **`:data`** implements that contract. Its network and database classes are `internal`, so no other module can use them.
-- **`:feature:albums`** and **`:feature:detail`** know only the contract, not where albums come from. They do not know about each other.
+- **`:domain`** is pure Kotlin. It defines `Album` and the repository contracts.
+- **`:data`** implements those contracts. Its network and database classes are `internal`, so no other module can use them.
+- **`:feature:albums`** and **`:feature:detail`** know only the contracts, not where albums come from. They do not know about each other.
+- **`:core:ui`** holds the heart button and the full-page message, which both screens use.
 - **`:app`** brings the modules together and handles navigation. Hilt provides the implementation at runtime.
 
 The app follows Clean Architecture layers, with MVVM inside the presentation layer:
 
 | Layer | Module | Contains |
 |---|---|---|
-| Presentation | `:feature:*` | Screen, ViewModel, UiState |
+| Presentation | `:feature:*`, `:core:ui` | Screen, ViewModel, UiState |
 | Domain | `:domain` | Models and repository contracts |
 | Data | `:data` | Repository implementation, `remote` (Retrofit), `local` (Room) and `di` (Hilt modules) |
 
@@ -100,16 +104,17 @@ sequenceDiagram
     end
 ```
 
-The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md), [no paging library yet](docs/adr/0002-no-paging-yet.md) and [one activity with Navigation Compose](docs/adr/0003-one-activity-with-navigation-compose.md).
+The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md), [no paging library yet](docs/adr/0002-no-paging-yet.md), [one activity with Navigation Compose](docs/adr/0003-one-activity-with-navigation-compose.md) and [favourites in their own table](docs/adr/0004-favourites-in-their-own-table.md).
 
 ## Main choices
 
 | Choice | Reason | Cost |
 |---|---|---|
-| Five modules | Boundaries are enforced by the compiler, and each part can be tested alone | More build files than a small app strictly needs |
+| Six modules | Boundaries are enforced by the compiler, and each part can be tested alone | More build files than a small app strictly needs |
 | MVVM with `StateFlow` | The ViewModel survives rotation, and the UI always has a current value | Each screen needs explicit state |
 | Navigation Compose | One activity, and Android restores the open screen | One more library |
 | Hilt | Replaces hand-written containers, with errors found at compile time | Generated code adds build time |
+| Favourites in their own table | An album update cannot erase them, and a tap does not reload the albums | Each ViewModel combines two sources |
 | Room as the source of truth | Albums stay available offline, with one path from data to screen | A database schema to maintain |
 | Separate network, database and domain models | A feed or schema change stays inside `:data` | Small mappers to maintain |
 | Retrofit and Kotlin Serialization | Already in the project, suited to coroutines and Kotlin | None added |
@@ -140,8 +145,8 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 All automated tests run on the JVM and need no device or network:
 
 - **Repository and ViewModel:** plain unit tests with small fakes, for every state, retries and cancellation
-- **Database and screens:** tests on real Room and Compose code with Robolectric, including one and two columns
-- **Navigation:** the real activity with a fake repository, including when it is recreated
+- **Database and screens:** tests on real Room, including the migration from the first version, and Compose code with Robolectric, including one and two columns
+- **Navigation:** the real activity with fake repositories, including when it is recreated, and a favourite added in the details showing in the list
 - **Network:** the feed address and parsing, with a canned response
 
 | When | What must pass |
