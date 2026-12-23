@@ -26,6 +26,15 @@ class AlbumsViewModelTest {
     )
 
     @Test
+    fun `shows loading and a running refresh before the database answers`() = runTest {
+        repository.saved.value = albums
+
+        val viewModel = AlbumsViewModel(repository)
+
+        assertEquals(AlbumsUiState(AlbumsContent.Loading, isRefreshing = true), viewModel.uiState.value)
+    }
+
+    @Test
     fun `shows loading while nothing is saved`() = runTest {
         val viewModel = observedViewModel()
 

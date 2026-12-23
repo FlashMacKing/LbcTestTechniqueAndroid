@@ -9,7 +9,7 @@ data class AlbumsUiState(
 
 sealed interface AlbumsContent {
 
-    /** Nothing is saved and the first load is running. */
+    /** Saved albums are being read, or nothing is saved and the first load is running. */
     data object Loading : AlbumsContent
 
     /** Nothing is saved and the load failed. */

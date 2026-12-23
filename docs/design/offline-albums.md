@@ -14,8 +14,8 @@ Status: approved, 2026-12-23
 
 | State | When | What the user sees |
 |---|---|---|
-| Loading | Nothing is saved and the first load is running | Placeholder cards |
-| Content | Albums are saved | The albums, at once. Updates run in the background |
+| Loading | Saved albums are being read, or nothing is saved and the first load is running | Placeholder cards |
+| Content | Albums are saved | The albums, without waiting for the network. Updates run in the background |
 | Update failed | Albums are saved and an update failed | The albums, with the notice "Couldn't update. Showing saved albums." and Retry |
 | Error | Nothing is saved and the load failed | "Couldn't load albums", "Check your connection and try again." and Try again |
 | Empty | The load succeeded with no albums | "No albums yet", "There is nothing to show for now." and Refresh |

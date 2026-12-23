@@ -23,7 +23,12 @@ class AlbumsViewModel @Inject constructor(
     val uiState: StateFlow<AlbumsUiState> =
         combine(repository.observeAlbums(), refreshState) { albums, refresh ->
             AlbumsUiState(content = contentOf(albums, refresh), isRefreshing = refresh.isRunning)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), AlbumsUiState())
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            // Shown until the database answers. A refresh is already running by then.
+            initialValue = AlbumsUiState(AlbumsContent.Loading, isRefreshing = true),
+        )
 
     init {
         refresh()
