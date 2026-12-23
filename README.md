@@ -113,7 +113,7 @@ Unit tests currently cover the feed address and parsing, the mapping to domain m
 | When | What must pass |
 |---|---|
 | Each commit that changes code (local hook) | Unit tests |
-| Each pull request (GitHub Actions) | Build, unit tests, lint and at least 85% coverage of logic |
+| Each pull request (GitHub Actions) | Lint, unit tests and at least 85% coverage of logic, then the build |
 
 Coverage counts `:domain`, `:data` and the ViewModels. It leaves out Compose UI, Hilt wiring and generated code, where a percentage says little about quality.
 
