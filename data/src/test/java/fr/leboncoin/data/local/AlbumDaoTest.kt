@@ -56,6 +56,14 @@ class AlbumDaoTest {
         assertEquals(listOf(album(1)), dao.observeAll().first())
     }
 
+    @Test
+    fun `finds one album by its id`() = runTest {
+        dao.replaceAll(listOf(album(1), album(2)))
+
+        assertEquals(album(2), dao.observeById(2).first())
+        assertEquals(null, dao.observeById(3).first())
+    }
+
     private fun album(id: Int, title: String = "title") =
         AlbumEntity(id = id, albumId = 1, title = title, imageUrl = "large", thumbnailUrl = "small")
 }
