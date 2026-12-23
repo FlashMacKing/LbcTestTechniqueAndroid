@@ -1,95 +1,123 @@
-# AndroidRecruitmentTestApp
-## ÉNONCÉ
+# Albums
 
-Vous devez améliorer une application native Android affichant la liste des items suivant (titres d'albums) : https://leboncoin.github.io/android-technical-test/technical-test.json
+A native Android app that displays albums from a remote JSON feed. It is my solution to the leboncoin Android technical test. The original brief is in [docs/ASSIGNMENT.md](docs/ASSIGNMENT.md).
 
-### Prérequis 
+## Status
 
-* Le projet est à réaliser sur la plateforme Android (API minimum 24) avec la dernière version stable d'Android Studio
-* Vous devez implémenter un système de persistance des données afin que les données puissent être disponibles offline, même après redémarrage de l'application
-* Vous êtes invité à modifier tout ce qui vous semble pertinent pour améliorer le code existant
-* Il y a des pièges et anomalies à débusquer et à corriger. Arriverez-vous à tous les corriger? 
-* Vous devez intégrer une fonctionnalité de mise en favoris qui persiste en local
-* Vous devez implementer un écran de détail
-* Vous êtes libre d'utiliser le langage et les librairies que vous voulez
-* Votre code doit être versionné sur un dépôt Git librement consultable. Vous êtes libre de créer plusieurs branches pour votre développement, mais nous ne relirons que la branche configurée par défaut, veillez à ce que celle-ci soit à jour
-* Un document récapitulant les choix d'architecture, des patterns et des librairies appliquées
+| Feature | State |
+|---|---|
+| Album list with images | Done |
+| List kept on rotation, without a new download | Done |
+| Multi-module structure with Hilt | Done |
+| Loading and error messages, offline data | Planned |
+| Detail screen | Planned (placeholder for now) |
+| Favourites | Planned |
+| Continuous integration and coverage check | Planned |
 
-### Nous observerons particulièrement 
+## Run it
 
-* L'architecture 
-* Votre capacité à débusquer et corriger les bugs
-* L'aspect multi-modulaire
-* Les patterns appliqués
-* Les choix de librairies
-* Les performances de l'application
-* Les tests
-* L'utilisation d'un framework d'injection de dépendance
-* La justification des choix effectués
+You need JDK 17 and the Android SDK 36. The app supports Android 7.0 (API 24) and later.
 
-### Bonus
+Open the project in Android Studio and run `app`, or use the command line:
 
-* Votre capacité à faire évoluer l'existant et à planifier les évolutions.
-  On souhaite vous faire réfléchir à la planification des évolutions de l'application, et le documenter. 
+```bash
+# Install on a connected device or emulator
+./gradlew :app:installDebug
 
-### Attendu
+# Build, run all unit tests and run lint
+./gradlew :app:assembleDebug testDebugUnitTest :domain:test lintDebug
+```
 
-On attend que vous développiez cette app comme si c'était un projet professionnel. 
-Nous vous recommandons de prendre entre (~ 4 à 6 heures) pour le réaliser.
-Si plus de temps est nécessaire, merci de le demander.
+## Architecture
 
-### Nous rejetterons le test si un des éléments suivants n'est pas présent:
+The app has five modules. An arrow means "depends on".
 
-* Tests unitaires
-* L'application crash systématiquement
-* La gestion des changements de configuration
-* Aucune justification des choix effectués
+```mermaid
+graph TD
+    app[":app<br/>startup, activities, analytics"]
+    albums[":feature:albums<br/>list screen and ViewModel"]
+    detail[":feature:detail<br/>detail screen"]
+    data[":data<br/>network and repository"]
+    domain[":domain<br/>models and contracts"]
 
+    app --> albums
+    app --> detail
+    app --> data
+    app --> domain
+    albums --> domain
+    data --> domain
+```
 
----
+- **`:domain`** is pure Kotlin. It defines `Album` and the `AlbumRepository` contract.
+- **`:data`** implements that contract. Its network classes are `internal`, so no other module can use them.
+- **`:feature:albums`** knows only the contract, not where albums come from.
+- **`:feature:detail`** is a placeholder and has no module dependency yet.
+- **`:app`** brings the modules together. Hilt provides the implementation at runtime.
 
-## ASSIGNMENT
+This is how albums reach the screen today:
 
-You must improve a native Android application displaying the following items (album titles): https://leboncoin.github.io/android-technical-test/technical-test.json
+```mermaid
+sequenceDiagram
+    participant UI as AlbumsRoute
+    participant VM as AlbumsViewModel
+    participant Repo as DefaultAlbumRepository
+    participant API as AlbumApiService
 
-### Prerequisites
+    UI->>VM: collect albums
+    VM->>Repo: getAlbums()
+    Repo->>API: GET technical-test.json
+    API-->>Repo: AlbumDto list
+    Repo-->>VM: Album list
+    VM-->>UI: StateFlow update
+```
 
-* The project must be developed on the Android platform (minimum API 24) with the latest stable version of Android Studio
-* You must implement a data persistence system so that data can be available offline, even after restarting the application
-* You are invited to modify anything you deem relevant to improve the existing code
-* There are traps and bugs to uncover and fix. Will you be able to fix them all?
-* You must integrate a favorites feature that persists locally
-* You must implement a detail screen
-* You are free to use the language and libraries you want
-* Your code must be versioned on a freely accessible Git repository. You are free to create multiple branches for your development, but we will only review the default configured branch, make sure it is up to date
-* A document summarizing the architecture choices, patterns and libraries applied
+The next step is to save albums in a local database and make it the single source of truth. The screen will read from the database, and the network will only refresh it.
 
-### We will particularly observe
+## Main choices
 
-* The architecture
-* Your ability to find and fix bugs
-* The multi-modular aspect
-* The patterns applied
-* Library choices
-* Application performance
-* Tests
-* The use of a dependency injection framework
-* Justification of choices made
+| Choice | Reason | Cost |
+|---|---|---|
+| Five modules | Boundaries are enforced by the compiler, and each part can be tested alone | More build files than a small app strictly needs |
+| MVVM with `StateFlow` | The ViewModel survives rotation, and the UI always has a current value | Each screen needs explicit state |
+| Hilt | Replaces hand-written containers, with errors found at compile time | Generated code adds build time |
+| Separate network and domain models | A feed change stays inside `:data` | A small mapper to maintain |
+| Retrofit and Kotlin Serialization | Already in the project, suited to coroutines and Kotlin | None added |
+| Coil | Already in the project, made for Compose, with image caching | None added |
+| Spark | The design system already used by the project | Its components limit custom styling |
+| No use-case classes yet | They would only forward calls to the repository | To revisit when logic is shared |
 
-### Bonus
+## Problems found and fixed
 
-* Your ability to evolve the existing codebase and plan for future developments.
-  We want you to think about planning the application's evolutions, and document it.
+| Problem in the original project | Fix |
+|---|---|
+| The build failed because the libraries need SDK 36 | Compile against SDK 36 |
+| The feed address pointed to a host that no longer exists | Use the address from the brief |
+| The ViewModel test did not compile | Rewritten with a fake repository and a test dispatcher |
+| Loading ran in `GlobalScope` | Uses `viewModelScope` |
+| The list was lost and downloaded again on rotation | Loaded once and kept in a `StateFlow` |
+| A singleton kept a reference to an Activity | Keeps the application context |
+| Full network logging was on in release and off in debug | Basic logging, in debug only |
+| The album card reused its `modifier` on the image | The image has its own `Modifier` |
 
-### Expected
+Still open: failures show an empty screen, and the detail activity adds a second launcher icon. Both will be fixed with the planned features.
 
-We expect you to develop this app as if it were a professional project.
-We recommend taking between (~4 to 6 hours) to complete it.
-If more time is needed, please ask.
+## Tests
 
-### We will reject the test if any of the following elements is not present:
+Unit tests currently cover the feed address and parsing, the mapping to domain models, and the ViewModel's success and failure cases. They use small fakes and need no device or network.
 
-* Unit tests
-* The application crashes systematically
-* Configuration changes management
-* No justification for choices made
+## AI-assisted workflow
+
+I use Claude Code as an assistant. The project rules are in [CLAUDE.md](CLAUDE.md), and the skills and agents are in [`.claude/`](.claude). I approve each design and plan before it is built.
+
+```mermaid
+graph LR
+    design["Design"] --> plan["Plan"] --> build["Build and unit test"] --> verify["Verify"] --> review["Review"] --> device["Device test"]
+    verify -. fails .-> build
+    review -. finds a bug .-> build
+    device -. finds a bug .-> build
+```
+
+- **Skills are repeatable methods:** `design-screen`, `plan-feature`, `feature-slice`, `fix-bug`, `verify-android`, `write-docs`, `submission-check`.
+- **Agents give an independent check of finished work:** `android-reviewer` reads the code, and `device-tester` runs the app.
+
+Small changes skip the steps they do not need. Each change has its own branch and is merged into `main` once its checks pass.
