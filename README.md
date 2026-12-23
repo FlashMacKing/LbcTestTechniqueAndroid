@@ -18,6 +18,10 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 | Detail screen | Planned (placeholder for now) |
 | Favourites | Planned |
 
+| Albums | Update failed | Nothing saved |
+|---|---|---|
+| <img src="docs/screenshots/offline-albums/albums.png" width="220" alt="List of albums"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="220" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="220" alt="Error message with a Try again button"> |
+
 ## Run it
 
 You need JDK 17 and the Android SDK 36. The app supports Android 7.0 (API 24) and later.
