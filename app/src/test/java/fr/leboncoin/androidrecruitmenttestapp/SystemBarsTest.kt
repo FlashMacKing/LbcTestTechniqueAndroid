@@ -50,14 +50,20 @@ class SystemBarsTest {
     val favorites: FavoriteRepository = FakeFavoriteRepository()
 
     @Test
-    fun `the status bar is orange, and only the status bar`() {
+    fun `the status bar is orange, and only the status bar`() = assertOrangeStatusBar()
+
+    @Test
+    @Config(qualifiers = "+night")
+    fun `the status bar is the same orange when the phone is dark`() = assertOrangeStatusBar()
+
+    private fun assertOrangeStatusBar() {
         showStatusBar(height = 60)
 
         val screen = draw()
 
         assertEquals(lightSparkColors().main, Color(screen[0, 0]))
         assertEquals(lightSparkColors().main, Color(screen[screen.width - 1, 59]))
-        assertEquals(Color.White, Color(screen[0, 61]))
+        assertEquals(Color.White, Color(screen[0, 60]))
     }
 
     @Test

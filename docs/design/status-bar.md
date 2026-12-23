@@ -14,7 +14,7 @@ A coloured `Box`, because Spark has no component for this. From Android 15, an a
 
 ## Accessibility
 
-- The icons are white, even when the phone is in dark mode. White on Spark's orange has a contrast of 3.5:1, above the 3:1 needed for icons.
+- The icons are white, even when the phone is in dark mode. White on Spark's orange has a contrast of 3.5:1. That is enough for icons (3:1), but below the 4.5:1 advised for small text such as the clock. We accept it to keep the app's own orange.
 - The icons of the navigation bar are dark, because the app stays light.
 
 ## Acceptance criteria
