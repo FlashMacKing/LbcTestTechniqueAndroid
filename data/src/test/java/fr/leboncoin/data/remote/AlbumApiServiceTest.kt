@@ -1,7 +1,7 @@
-package fr.leboncoin.data.network
+package fr.leboncoin.data.remote
 
 import fr.leboncoin.data.di.NetworkModule
-import fr.leboncoin.data.network.model.AlbumDto
+import fr.leboncoin.data.remote.model.AlbumDto
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient

@@ -1,4 +1,4 @@
-package fr.leboncoin.data.database
+package fr.leboncoin.data.local
 
 import androidx.room.Dao
 import androidx.room.Insert

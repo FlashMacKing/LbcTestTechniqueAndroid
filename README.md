@@ -65,6 +65,14 @@ graph TD
 - **`:feature:detail`** is a placeholder and has no module dependency yet.
 - **`:app`** brings the modules together. Hilt provides the implementation at runtime.
 
+The app follows Clean Architecture layers, with MVVM inside the presentation layer:
+
+| Layer | Module | Contains |
+|---|---|---|
+| Presentation | `:feature:*` | Screen, ViewModel, UiState |
+| Domain | `:domain` | Models and repository contracts |
+| Data | `:data` | Repository implementation, `remote` (Retrofit), `local` (Room) and `di` (Hilt modules) |
+
 The database is the single source of truth. The screen only reads from it, and the network only refreshes it:
 
 ```mermaid
