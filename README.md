@@ -136,6 +136,7 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 | The album card reused its `modifier` on the image | The image has its own `Modifier` |
 | A failed download showed an empty screen | Error state with a retry, or saved albums with a notice |
 | Tapping an album or track number did nothing | The numbers are tags, so the whole card opens the album |
+| The clock and battery were white on white when the phone was in dark mode | Orange status bar with white icons |
 | Content could sit under the camera cutout in landscape | The screen respects the cutout |
 | The detail screen added a second launcher icon, and other apps could open it | It is no longer a separate activity |
 | The detail screen never received the chosen album | The album id is part of the route |
