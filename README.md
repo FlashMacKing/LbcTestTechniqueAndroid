@@ -41,6 +41,8 @@ git config core.hooksPath .githooks
 
 ## Architecture
 
+The full summary of architecture, patterns and libraries is in [docs/architecture.md](docs/architecture.md).
+
 The app has six modules. An arrow means "depends on".
 
 ```mermaid
