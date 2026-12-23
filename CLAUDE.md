@@ -27,8 +27,9 @@ Android app that lists albums from a JSON feed. The requirements are in `docs/AS
 ## Workflow
 
 - One branch per change: `feature/`, `fix/`, `refactor/`, `chore/` or `docs/`. Never commit to `main`.
-- Small Conventional Commits. Merge with a merge commit.
-- Push or merge only when the user asks.
+- Small Conventional Commits. Never skip the commit hook.
+- When the checks pass, push the branch. Give the user the link to open the pull request and a short description that follows `.github/pull_request_template.md`.
+- The user opens and merges pull requests. Never merge into `main`.
 
 | Change | Steps |
 |---|---|
@@ -43,5 +44,5 @@ A UI feature ends with one commit of final screenshots in `docs/screenshots/<fea
 ## Done means
 
 - The acceptance criteria are met and new logic has unit tests.
-- `verify-android` passes, and its real output is reported.
+- `verify-android` passes, including 85% coverage of logic, and its real output is reported.
 - Review and device findings are fixed, or listed with a reason.
