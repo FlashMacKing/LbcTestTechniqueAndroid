@@ -35,7 +35,6 @@ kover {
                     "*ItemKt*",
                     "*ImageKt*",
                     "*NavigationKt*",
-                    "*MessageKt*",
                     "*_Factory",
                     "*_Impl*",
                     "*_Factory$*",

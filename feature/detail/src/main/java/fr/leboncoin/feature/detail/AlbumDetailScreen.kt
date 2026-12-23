@@ -25,7 +25,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -34,7 +33,6 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -42,9 +40,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.appbar.TopAppBar
-import com.adevinta.spark.components.buttons.ButtonFilled
 import com.adevinta.spark.components.iconbuttons.IconButtonGhost
-import com.adevinta.spark.components.icons.Icon
 import com.adevinta.spark.components.placeholder.placeholder
 import com.adevinta.spark.components.placeholder.textPlaceholder
 import com.adevinta.spark.components.scaffold.Scaffold
@@ -53,6 +49,8 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.ArrowLeft
 import com.adevinta.spark.icons.ImageOutline
 import com.adevinta.spark.icons.SparkIcons
+import fr.leboncoin.core.ui.FavoriteButton
+import fr.leboncoin.core.ui.ScreenMessage
 import fr.leboncoin.domain.model.Album
 
 private val ScreenPadding = 16.dp
@@ -67,7 +65,12 @@ internal fun AlbumDetailRoute(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    AlbumDetailScreen(uiState = uiState, onBack = onBack, modifier = modifier)
+    AlbumDetailScreen(
+        uiState = uiState,
+        onBack = onBack,
+        onFavoriteChange = viewModel::setFavorite,
+        modifier = modifier,
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSparkApi::class)
@@ -75,6 +78,7 @@ internal fun AlbumDetailRoute(
 internal fun AlbumDetailScreen(
     uiState: AlbumDetailUiState,
     onBack: () -> Unit,
+    onFavoriteChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The default insets ignore the camera cutout, which covers content in landscape.
@@ -92,6 +96,15 @@ internal fun AlbumDetailScreen(
                         contentDescription = stringResource(R.string.detail_back),
                     )
                 },
+                actions = {
+                    if (uiState is AlbumDetailUiState.Content) {
+                        FavoriteButton(
+                            isFavorite = uiState.isFavorite,
+                            title = uiState.album.title,
+                            onFavoriteChange = onFavoriteChange,
+                        )
+                    }
+                },
                 windowInsets = insets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
             )
         },
@@ -99,7 +112,14 @@ internal fun AlbumDetailScreen(
         val contentModifier = Modifier.padding(contentPadding)
         when (uiState) {
             AlbumDetailUiState.Loading -> LoadingAlbum(contentModifier)
-            AlbumDetailUiState.NotFound -> AlbumNotFound(onBack, contentModifier)
+            AlbumDetailUiState.NotFound -> ScreenMessage(
+                icon = SparkIcons.ImageOutline,
+                title = stringResource(R.string.detail_not_found_title),
+                message = stringResource(R.string.detail_not_found_message),
+                action = stringResource(R.string.detail_not_found_action),
+                onAction = onBack,
+                modifier = contentModifier,
+            )
             is AlbumDetailUiState.Content -> AlbumContent(uiState.album, contentModifier)
         }
     }
@@ -187,35 +207,6 @@ private fun ImageAndText(
     }
 }
 
-@Composable
-private fun AlbumNotFound(onBack: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
-    ) {
-        Icon(sparkIcon = SparkIcons.ImageOutline, contentDescription = null, modifier = Modifier.size(40.dp))
-        Text(
-            text = stringResource(R.string.detail_not_found_title),
-            style = SparkTheme.typography.headline2,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = stringResource(R.string.detail_not_found_message),
-            style = SparkTheme.typography.body1,
-            textAlign = TextAlign.Center,
-        )
-        ButtonFilled(
-            onClick = onBack,
-            text = stringResource(R.string.detail_not_found_action),
-            modifier = Modifier.padding(top = 8.dp),
-        )
-    }
-}
-
 private val previewAlbum = Album(
     id = 1,
     albumId = 1,
@@ -228,7 +219,7 @@ private val previewAlbum = Album(
 @Preview(widthDp = 800, heightDp = 360)
 @Preview(fontScale = 1.3f)
 @Composable
-private fun ContentPreview() = ScreenPreview(AlbumDetailUiState.Content(previewAlbum))
+private fun ContentPreview() = ScreenPreview(AlbumDetailUiState.Content(previewAlbum, isFavorite = true))
 
 @Preview
 @Composable
@@ -240,5 +231,5 @@ private fun NotFoundPreview() = ScreenPreview(AlbumDetailUiState.NotFound)
 
 @Composable
 private fun ScreenPreview(uiState: AlbumDetailUiState) {
-    SparkTheme { AlbumDetailScreen(uiState = uiState, onBack = {}) }
+    SparkTheme { AlbumDetailScreen(uiState = uiState, onBack = {}, onFavoriteChange = {}) }
 }

@@ -25,18 +25,19 @@ class AlbumDetailViewModelTest {
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val favorites = FakeFavoriteRepository()
     private val repository = FakeAlbumRepository(listOf(album(1), album(2)))
 
     @Test
     fun `shows loading until the album is read`() = runTest {
-        val viewModel = AlbumDetailViewModel(SavedStateHandle(mapOf("id" to 2)), repository)
+        val viewModel = AlbumDetailViewModel(SavedStateHandle(mapOf("id" to 2)), repository, favorites)
 
         assertEquals(AlbumDetailUiState.Loading, viewModel.uiState.value)
     }
 
     @Test
     fun `shows the album from the route`() = runTest {
-        assertEquals(AlbumDetailUiState.Content(album(2)), observedViewModel(id = 2).uiState.value)
+        assertEquals(AlbumDetailUiState.Content(album(2), isFavorite = false), observedViewModel(id = 2).uiState.value)
     }
 
     @Test
@@ -49,14 +50,27 @@ class AlbumDetailViewModelTest {
         val viewModel = observedViewModel(id = 2)
 
         repository.saved.value = listOf(album(2, title = "new"))
-        assertEquals(AlbumDetailUiState.Content(album(2, title = "new")), viewModel.uiState.value)
+        assertEquals(AlbumDetailUiState.Content(album(2, title = "new"), isFavorite = false), viewModel.uiState.value)
 
         repository.saved.value = emptyList()
         assertEquals(AlbumDetailUiState.NotFound, viewModel.uiState.value)
     }
 
+    @Test
+    fun `adds and removes the favourite`() = runTest {
+        favorites.ids.value = setOf(1)
+        val viewModel = observedViewModel(id = 2)
+
+        viewModel.setFavorite(true)
+        assertEquals(AlbumDetailUiState.Content(album(2), isFavorite = true), viewModel.uiState.value)
+        assertEquals(setOf(1, 2), favorites.ids.value)
+
+        viewModel.setFavorite(false)
+        assertEquals(AlbumDetailUiState.Content(album(2), isFavorite = false), viewModel.uiState.value)
+    }
+
     private fun TestScope.observedViewModel(id: Int) =
-        AlbumDetailViewModel(SavedStateHandle(mapOf("id" to id)), repository).also { viewModel ->
+        AlbumDetailViewModel(SavedStateHandle(mapOf("id" to id)), repository, favorites).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         }
 

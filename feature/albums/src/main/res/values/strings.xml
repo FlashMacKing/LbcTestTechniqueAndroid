@@ -12,4 +12,8 @@
     <string name="albums_error_retry">Try again</string>
     <string name="albums_empty_title">No albums yet</string>
     <string name="albums_empty_message">There is nothing to show for now.</string>
+    <string name="albums_only_favorites">Favourites</string>
+    <string name="albums_no_favorites_title">No favourites yet</string>
+    <string name="albums_no_favorites_message">Tap the heart on an album to find it here.</string>
+    <string name="albums_no_favorites_action">Show all albums</string>
 </resources>

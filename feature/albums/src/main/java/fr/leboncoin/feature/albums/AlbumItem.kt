@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
@@ -28,6 +29,7 @@ import com.adevinta.spark.components.placeholder.placeholder
 import com.adevinta.spark.components.placeholder.textPlaceholder
 import com.adevinta.spark.components.tags.TagTinted
 import com.adevinta.spark.components.text.Text
+import fr.leboncoin.core.ui.FavoriteButton
 import fr.leboncoin.domain.model.Album
 
 private val ItemSize = 120.dp
@@ -37,7 +39,9 @@ private val TextPadding = 14.dp
 @Composable
 internal fun AlbumItem(
     album: Album,
+    isFavorite: Boolean,
     onClick: (Album) -> Unit,
+    onFavoriteChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -56,23 +60,32 @@ internal fun AlbumItem(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = ItemSize)
-                    .padding(TextPadding),
+                    // The heart brings its own space on the right and at the bottom.
+                    .padding(start = TextPadding, top = TextPadding, end = 4.dp, bottom = 4.dp),
                 verticalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
                     text = album.title,
+                    modifier = Modifier.padding(end = 10.dp),
                     style = SparkTheme.typography.caption,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                FlowRow(
-                    modifier = Modifier.padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    // Tags, not chips: a Spark chip is always clickable and would swallow the tap.
-                    TagTinted(text = stringResource(R.string.albums_album_number, album.albumId))
-                    TagTinted(text = stringResource(R.string.albums_track_number, album.id))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FlowRow(
+                        modifier = Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        // Tags, not chips: a Spark chip is always clickable and would swallow the tap.
+                        TagTinted(text = stringResource(R.string.albums_album_number, album.albumId))
+                        TagTinted(text = stringResource(R.string.albums_track_number, album.id))
+                    }
+                    FavoriteButton(
+                        isFavorite = isFavorite,
+                        title = album.title,
+                        onFavoriteChange = onFavoriteChange,
+                    )
                 }
             }
         }

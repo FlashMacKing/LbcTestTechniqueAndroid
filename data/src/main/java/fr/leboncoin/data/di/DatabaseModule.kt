@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import fr.leboncoin.data.local.AlbumDao
 import fr.leboncoin.data.local.AlbumDatabase
+import fr.leboncoin.data.local.FavoriteDao
 import javax.inject.Singleton
 
 @Module
@@ -22,4 +23,7 @@ internal object DatabaseModule {
 
     @Provides
     fun provideAlbumDao(database: AlbumDatabase): AlbumDao = database.albumDao()
+
+    @Provides
+    fun provideFavoriteDao(database: AlbumDatabase): FavoriteDao = database.favoriteDao()
 }

@@ -1,5 +1,6 @@
 package fr.leboncoin.feature.albums
 
+import androidx.lifecycle.SavedStateHandle
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.repository.AlbumRepository
 import kotlinx.coroutines.CompletableDeferred
@@ -8,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -21,6 +24,8 @@ class AlbumsViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val repository = FakeAlbumRepository()
+    private val favorites = FakeFavoriteRepository()
+    private val savedState = SavedStateHandle()
     private val albums = listOf(
         Album(id = 1, albumId = 1, title = "t", imageUrl = "u", thumbnailUrl = "tu")
     )
@@ -29,7 +34,7 @@ class AlbumsViewModelTest {
     fun `shows loading and a running refresh before the database answers`() = runTest {
         repository.saved.value = albums
 
-        val viewModel = AlbumsViewModel(repository)
+        val viewModel = AlbumsViewModel(repository, favorites, savedState)
 
         assertEquals(AlbumsUiState(AlbumsContent.Loading, isRefreshing = true), viewModel.uiState.value)
     }
@@ -129,9 +134,66 @@ class AlbumsViewModelTest {
         assertEquals(1, repository.refreshCount)
     }
 
+    @Test
+    fun `marks and unmarks favourites`() = runTest {
+        repository.saved.value = albums
+        val viewModel = observedViewModel()
+        repository.succeed(albums)
+
+        viewModel.setFavorite(1, isFavorite = true)
+        assertEquals(setOf(1), viewModel.shownAlbums().favoriteIds)
+
+        viewModel.setFavorite(1, isFavorite = false)
+        assertEquals(emptySet<Int>(), viewModel.shownAlbums().favoriteIds)
+    }
+
+    @Test
+    fun `the filter shows only favourites, and follows their changes`() = runTest {
+        val second = albums.first().copy(id = 2)
+        repository.saved.value = albums + second
+        favorites.ids.value = setOf(2, 99)
+        val viewModel = observedViewModel()
+        assertEquals(albums + second, viewModel.shownAlbums().albums)
+
+        viewModel.setOnlyFavorites(true)
+        assertEquals(listOf(second), viewModel.shownAlbums().albums)
+
+        viewModel.setFavorite(2, isFavorite = false)
+        assertEquals(emptyList<Album>(), viewModel.shownAlbums().albums)
+
+        viewModel.setOnlyFavorites(false)
+        assertEquals(albums + second, viewModel.shownAlbums().albums)
+    }
+
+    @Test
+    fun `the filter is restored after process death`() = runTest {
+        repository.saved.value = albums
+        observedViewModel().setOnlyFavorites(true)
+
+        val restored = observedViewModel()
+
+        assertEquals(true, restored.shownAlbums().onlyFavorites)
+    }
+
+    @Test
+    fun `a favourite changed during a long visit to the details is already up to date on return`() = runTest {
+        repository.saved.value = albums
+        val viewModel = AlbumsViewModel(repository, favorites, savedState)
+        val list = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        list.cancel()
+        advanceTimeBy(60_000)
+
+        favorites.ids.value = setOf(1)
+        runCurrent()
+
+        assertEquals(setOf(1), viewModel.shownAlbums().favoriteIds)
+    }
+
+    private fun AlbumsViewModel.shownAlbums() = uiState.value.content as AlbumsContent.Albums
+
     private fun loaded(updateFailed: Boolean) = AlbumsUiState(AlbumsContent.Albums(albums, updateFailed))
 
-    private fun TestScope.observedViewModel() = AlbumsViewModel(repository).also { viewModel ->
+    private fun TestScope.observedViewModel() = AlbumsViewModel(repository, favorites, savedState).also { viewModel ->
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
     }
 
