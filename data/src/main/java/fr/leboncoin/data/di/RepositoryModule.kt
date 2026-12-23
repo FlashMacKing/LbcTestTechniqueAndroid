@@ -8,11 +8,12 @@ import fr.leboncoin.data.repository.DefaultAlbumRepository
 import fr.leboncoin.domain.repository.AlbumRepository
 import javax.inject.Singleton
 
+/** Public so that tests of the whole app can replace the repository. */
 @Module
 @InstallIn(SingletonComponent::class)
-internal interface RepositoryModule {
+abstract class RepositoryModule {
 
     @Binds
     @Singleton
-    fun bindAlbumRepository(repository: DefaultAlbumRepository): AlbumRepository
+    internal abstract fun bindAlbumRepository(repository: DefaultAlbumRepository): AlbumRepository
 }

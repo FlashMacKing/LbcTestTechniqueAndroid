@@ -1,0 +1,12 @@
+<resources>
+    <string name="detail_title">Details</string>
+    <string name="detail_back">Back</string>
+    <string name="detail_album_number">Album #%1$d</string>
+    <string name="detail_track_number">Track #%1$d</string>
+    <string name="detail_loading">Loading album</string>
+    <string name="detail_image_error">Couldn\'t load the image</string>
+    <string name="detail_image_retry">Retry</string>
+    <string name="detail_not_found_title">Album not found</string>
+    <string name="detail_not_found_message">It may have been removed.</string>
+    <string name="detail_not_found_action">Back to albums</string>
+</resources>
