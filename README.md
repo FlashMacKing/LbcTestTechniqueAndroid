@@ -12,9 +12,15 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 | List kept on rotation, without a new download | Done |
 | Multi-module structure with Hilt | Done |
 | Continuous integration and coverage check | Done |
-| Loading and error messages, offline data | Planned |
+| Albums saved on the device, available offline and after a restart | Done |
+| Loading, error, empty and update-failed states | Done |
+| Two columns on wide screens | Done |
 | Detail screen | Planned (placeholder for now) |
 | Favourites | Planned |
+
+| Albums | Update failed | Nothing saved |
+|---|---|---|
+| <img src="docs/screenshots/offline-albums/albums.png" width="220" alt="List of albums"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="220" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="220" alt="Error message with a Try again button"> |
 
 ## Run it
 
@@ -42,7 +48,7 @@ graph TD
     app[":app<br/>startup, activities, analytics"]
     albums[":feature:albums<br/>list screen and ViewModel"]
     detail[":feature:detail<br/>detail screen"]
-    data[":data<br/>network and repository"]
+    data[":data<br/>network, database and repository"]
     domain[":domain<br/>models and contracts"]
 
     app --> albums
@@ -54,29 +60,39 @@ graph TD
 ```
 
 - **`:domain`** is pure Kotlin. It defines `Album` and the `AlbumRepository` contract.
-- **`:data`** implements that contract. Its network classes are `internal`, so no other module can use them.
+- **`:data`** implements that contract. Its network and database classes are `internal`, so no other module can use them.
 - **`:feature:albums`** knows only the contract, not where albums come from.
 - **`:feature:detail`** is a placeholder and has no module dependency yet.
 - **`:app`** brings the modules together. Hilt provides the implementation at runtime.
 
-This is how albums reach the screen today:
+The database is the single source of truth. The screen only reads from it, and the network only refreshes it:
 
 ```mermaid
 sequenceDiagram
-    participant UI as AlbumsRoute
+    participant UI as AlbumsScreen
     participant VM as AlbumsViewModel
     participant Repo as DefaultAlbumRepository
+    participant DB as Room
     participant API as AlbumApiService
 
-    UI->>VM: collect albums
-    VM->>Repo: getAlbums()
+    VM->>Repo: observeAlbums()
+    Repo->>DB: observe saved albums
+    DB-->>VM: saved albums
+    VM-->>UI: AlbumsUiState
+    VM->>Repo: refreshAlbums()
     Repo->>API: GET technical-test.json
-    API-->>Repo: AlbumDto list
-    Repo-->>VM: Album list
-    VM-->>UI: StateFlow update
+    alt Success
+        API-->>Repo: albums
+        Repo->>DB: replace all in one transaction
+        DB-->>VM: new albums
+        VM-->>UI: AlbumsUiState
+    else Failure
+        Repo-->>VM: failure, saved albums are kept
+        VM-->>UI: saved albums and a notice, or an error
+    end
 ```
 
-The next step is to save albums in a local database and make it the single source of truth. The screen will read from the database, and the network will only refresh it.
+The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md) and [no paging library yet](docs/adr/0002-no-paging-yet.md).
 
 ## Main choices
 
@@ -85,7 +101,8 @@ The next step is to save albums in a local database and make it the single sourc
 | Five modules | Boundaries are enforced by the compiler, and each part can be tested alone | More build files than a small app strictly needs |
 | MVVM with `StateFlow` | The ViewModel survives rotation, and the UI always has a current value | Each screen needs explicit state |
 | Hilt | Replaces hand-written containers, with errors found at compile time | Generated code adds build time |
-| Separate network and domain models | A feed change stays inside `:data` | A small mapper to maintain |
+| Room as the source of truth | Albums stay available offline, with one path from data to screen | A database schema to maintain |
+| Separate network, database and domain models | A feed or schema change stays inside `:data` | Small mappers to maintain |
 | Retrofit and Kotlin Serialization | Already in the project, suited to coroutines and Kotlin | None added |
 | Coil | Already in the project, made for Compose, with image caching | None added |
 | Spark | The design system already used by the project | Its components limit custom styling |
@@ -103,12 +120,19 @@ The next step is to save albums in a local database and make it the single sourc
 | A singleton kept a reference to an Activity | Keeps the application context |
 | Full network logging was on in release and off in debug | Basic logging, in debug only |
 | The album card reused its `modifier` on the image | The image has its own `Modifier` |
+| A failed download showed an empty screen | Error state with a retry, or saved albums with a notice |
+| Tapping an album or track number did nothing | The numbers are tags, so the whole card opens the album |
+| Content could sit under the camera cutout in landscape | The screen respects the cutout |
 
-Still open: failures show an empty screen, and the detail activity adds a second launcher icon. Both will be fixed with the planned features.
+Still open: the detail activity adds a second launcher icon. It will be fixed with the detail screen.
 
 ## Tests
 
-Unit tests currently cover the feed address and parsing, the mapping to domain models, and the ViewModel's success and failure cases. They use small fakes and need no device or network.
+All automated tests run on the JVM and need no device or network:
+
+- **Repository and ViewModel:** plain unit tests with small fakes, for every state, retries and cancellation
+- **Database and screens:** tests on real Room and Compose code with Robolectric, including one and two columns
+- **Network:** the feed address and parsing, with a canned response
 
 | When | What must pass |
 |---|---|

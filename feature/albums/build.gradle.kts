@@ -25,6 +25,14 @@ android {
     buildFeatures {
         compose = true
     }
+
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric reads ~/.m2/settings.xml but does not resolve variables such as ${user.home} in it.
+            it.systemProperty("maven.repo.local", "${System.getProperty("user.home")}/.m2/repository")
+        }
+    }
 }
 
 kotlin {
@@ -51,6 +59,8 @@ dependencies {
     implementation(libs.androidx.ui)
     implementation(libs.androidx.foundation)
     implementation(libs.androidx.material3)
+    implementation(libs.androidx.ui.tooling.preview)
+    debugImplementation(libs.androidx.ui.tooling)
     implementation(platform(libs.spark.bom))
     implementation(libs.spark)
     implementation(libs.coil.compose)
@@ -62,4 +72,9 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.androidx.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.ui.test.junit4)
+    debugImplementation(libs.androidx.ui.test.manifest)
 }

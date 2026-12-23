@@ -2,33 +2,159 @@ package fr.leboncoin.feature.albums
 
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.repository.AlbumRepository
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class AlbumsViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val repository = FakeAlbumRepository()
+    private val albums = listOf(
+        Album(id = 1, albumId = 1, title = "t", imageUrl = "u", thumbnailUrl = "tu")
+    )
+
     @Test
-    fun `exposes the albums returned by the repository`() {
-        val album = Album(id = 1, albumId = 1, title = "t", imageUrl = "u", thumbnailUrl = "tu")
+    fun `shows loading and a running refresh before the database answers`() = runTest {
+        repository.saved.value = albums
 
-        val viewModel = AlbumsViewModel(FakeAlbumRepository { listOf(album) })
+        val viewModel = AlbumsViewModel(repository)
 
-        assertEquals(listOf(album), viewModel.albums.value)
+        assertEquals(AlbumsUiState(AlbumsContent.Loading, isRefreshing = true), viewModel.uiState.value)
     }
 
     @Test
-    fun `keeps an empty list when loading fails`() {
-        val viewModel = AlbumsViewModel(FakeAlbumRepository { throw IOException("offline") })
+    fun `shows loading while nothing is saved`() = runTest {
+        val viewModel = observedViewModel()
 
-        assertEquals(emptyList<Album>(), viewModel.albums.value)
+        assertEquals(AlbumsUiState(AlbumsContent.Loading, isRefreshing = true), viewModel.uiState.value)
     }
 
-    private class FakeAlbumRepository(private val load: () -> List<Album>) : AlbumRepository {
-        override suspend fun getAlbums(): List<Album> = load()
+    @Test
+    fun `shows albums once they are loaded`() = runTest {
+        val viewModel = observedViewModel()
+
+        repository.succeed(albums)
+
+        assertEquals(loaded(updateFailed = false), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `shows saved albums while they are updated`() = runTest {
+        repository.saved.value = albums
+
+        val viewModel = observedViewModel()
+
+        assertEquals(loaded(updateFailed = false).copy(isRefreshing = true), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `keeps saved albums and reports a failed update`() = runTest {
+        repository.saved.value = albums
+        val viewModel = observedViewModel()
+
+        repository.fail()
+
+        assertEquals(loaded(updateFailed = true), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `keeps the notice during a retry and removes it after a success`() = runTest {
+        repository.saved.value = albums
+        val viewModel = observedViewModel()
+        repository.fail()
+
+        viewModel.refresh()
+        assertEquals(loaded(updateFailed = true).copy(isRefreshing = true), viewModel.uiState.value)
+
+        repository.succeed(albums)
+        assertEquals(loaded(updateFailed = false), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `shows an error when nothing is saved and the load fails`() = runTest {
+        val viewModel = observedViewModel()
+
+        repository.fail()
+
+        assertEquals(AlbumsUiState(AlbumsContent.Error), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `shows loading again when the user retries after an error`() = runTest {
+        val viewModel = observedViewModel()
+        repository.fail()
+
+        viewModel.refresh()
+
+        assertEquals(AlbumsUiState(AlbumsContent.Loading, isRefreshing = true), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `shows empty when the feed has no albums`() = runTest {
+        val viewModel = observedViewModel()
+
+        repository.succeed(emptyList())
+
+        assertEquals(AlbumsUiState(AlbumsContent.Empty), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `never shows empty while received albums are still being saved`() = runTest {
+        val viewModel = observedViewModel()
+
+        repository.pending.complete(Result.success(1))
+
+        assertEquals(AlbumsUiState(AlbumsContent.Loading), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `ignores a refresh while another one is running`() = runTest {
+        val viewModel = observedViewModel()
+
+        viewModel.refresh()
+        viewModel.refresh()
+
+        assertEquals(1, repository.refreshCount)
+    }
+
+    private fun loaded(updateFailed: Boolean) = AlbumsUiState(AlbumsContent.Albums(albums, updateFailed))
+
+    private fun TestScope.observedViewModel() = AlbumsViewModel(repository).also { viewModel ->
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+    }
+
+    private class FakeAlbumRepository : AlbumRepository {
+        val saved = MutableStateFlow(emptyList<Album>())
+        var pending = CompletableDeferred<Result<Int>>()
+        var refreshCount = 0
+
+        override fun observeAlbums() = saved
+
+        override suspend fun refreshAlbums(): Result<Int> {
+            refreshCount++
+            pending = CompletableDeferred()
+            return pending.await()
+        }
+
+        fun succeed(albums: List<Album>) {
+            saved.value = albums
+            pending.complete(Result.success(albums.size))
+        }
+
+        fun fail() {
+            pending.complete(Result.failure(IOException("offline")))
+        }
     }
 }
