@@ -26,18 +26,22 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.TimeSource
 
 @HiltViewModel
 class AlbumsViewModel @Inject constructor(
     private val repository: AlbumRepository,
     private val favoriteRepository: FavoriteRepository,
     @FilterDispatcher filterDispatcher: CoroutineDispatcher,
+    private val timeSource: TimeSource,
 ) : ViewModel() {
 
     /** Follows the search field, which owns the text and saves it. */
     private val query = MutableStateFlow("")
     private val update = MutableStateFlow(UpdateState())
     private var updateJob: Job? = null
+    private var lastUpdate = timeSource.markNow()
 
     val uiState: StateFlow<AlbumsUiState> =
         combine(repository.observeAlbums(), observeSearch(), update) { albums, search, update ->
@@ -57,6 +61,11 @@ class AlbumsViewModel @Inject constructor(
 
     init {
         update()
+    }
+
+    /** For a return to the screen: an app that stays open for days would otherwise never update by itself. */
+    fun refreshIfOld() {
+        if (lastUpdate.elapsedNow() >= MAX_AGE) update()
     }
 
     /** For the user: shows the indicator until the running update, or a new one, ends. */
@@ -83,6 +92,7 @@ class AlbumsViewModel @Inject constructor(
     private fun update(): Job = updateJob?.takeIf { it.isActive } ?: viewModelScope.launch {
         // The previous result stays until the new one arrives, so the notice does not flicker.
         update.update { it.copy(isRunning = true) }
+        lastUpdate = timeSource.markNow()
         val result = repository.refreshAlbums()
         update.update { it.copy(isRunning = false, lastResult = result) }
     }.also { updateJob = it }
@@ -127,6 +137,7 @@ class AlbumsViewModel @Inject constructor(
 
     private companion object {
         const val MIN_INDICATOR_MILLIS = 500L
+        val MAX_AGE = 1.hours
         val whitespace = Regex("\\s+")
     }
 }

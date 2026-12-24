@@ -26,6 +26,8 @@ import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.adevinta.spark.SparkTheme
 import com.adevinta.spark.components.scaffold.Scaffold
@@ -49,6 +51,7 @@ internal fun AlbumsRoute(
 ) {
     val albums by albumsViewModel.uiState.collectAsStateWithLifecycle()
     val favorites by favoritesViewModel.uiState.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { albumsViewModel.refreshIfOld() }
     AlbumsScreen(
         albums = albums,
         favorites = favorites,

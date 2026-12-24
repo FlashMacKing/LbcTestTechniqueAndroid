@@ -99,6 +99,7 @@ A track has three forms, so a change on one side does not spread to the others:
 | Situation | What the app does |
 |---|---|
 | **Rotation** | The ViewModel keeps the state. Nothing is downloaded again |
+| **The app stays open for days** | The first screen checks the feed when it comes back, if the last check is an hour old |
 | **Process death** | The open screen, the tab, the search and the scroll position are restored, and data is read from the database |
 | **Offline with saved albums** | Shows them, with a notice and Retry |
 | **Offline with nothing saved** | Shows an error and Try again |

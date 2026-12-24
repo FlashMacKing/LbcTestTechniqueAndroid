@@ -13,7 +13,7 @@ A native Android app to browse 100 albums and their 5,000 tracks, search them an
 - **Kotlin, Jetpack Compose and Spark**, the design system of leboncoin
 - **Seven modules**, with Clean Architecture layers and MVVM
 - **Offline first:** Room feeds the screens, and the network only refreshes it
-- **153 tests** that need no device, and at least 85% coverage of logic, checked on each pull request
+- **More than 150 tests** that need no device, and at least 85% coverage of logic, checked on each pull request
 - **A pipeline of AI skills and agents**, where a person approves each design, plan and merge
 
 ## Contents
@@ -69,7 +69,7 @@ graph LR
 | **Find a track** | Filters all titles at each letter, in any word order, even offline |
 | **Keep a track** | A heart on each track adds it to the Favourites tab |
 | **Correct a mistake** | Offers Undo after a track is removed from the Favourites tab |
-| **Get the latest albums** | Refreshes at start and with a pull. There is no refresh button |
+| **Get the latest albums** | Refreshes at start, with a pull, and on return when the last check is an hour old. There is no refresh button |
 | **Use it without network** | Shows the saved albums, with a notice and Retry |
 | **Come back later** | Restores the screen, tab, search and position, even after Android closed the app |
 
@@ -199,7 +199,7 @@ Each ViewModel asks for a contract and never sees the implementation. The databa
 
 ## Quality
 
-All 153 tests run on the JVM, without a device or network.
+All tests run on the JVM, without a device or network.
 
 | Part | How it is tested |
 |---|---|
@@ -222,6 +222,7 @@ Coverage counts `:domain`, `:data` and the ViewModels. It leaves out Compose UI,
 
 **Performance**
 
+- Coming back to the app asks for the feed only when the last check is an hour old.
 - An unchanged feed costs one small request, with no download and no writing.
 - The first screen reads 100 albums. The 5,000 tracks are read only during a search, away from the main thread.
 - Lists build only what is visible, with stable keys.

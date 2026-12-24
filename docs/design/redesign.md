@@ -43,7 +43,7 @@ There is no top bar on the first screen: the tabs already name the page.
 | Screen | State | What the user sees |
 |---|---|---|
 | Albums | First load | Placeholders in the shape of the grid |
-| Albums | Automatic update at start | The saved albums, with no indicator |
+| Albums | Automatic update at start, or on return after an hour | The saved albums, with no indicator |
 | Albums | Update after a pull | The saved albums, with the refresh indicator |
 | Albums | Update failed or offline | "Couldn't update. Showing saved albums." and Retry, above the saved albums |
 | Albums | Failed with nothing saved | "Couldn't load albums", "Check your connection and try again." and Try again |
