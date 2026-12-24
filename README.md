@@ -14,6 +14,7 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 | Search in all track titles | Done |
 | Everything above offline and after a restart | Done |
 | Pull to refresh, without a refresh button | Done |
+| Feed downloaded only when it changed | Done |
 | Loading, error, empty and update-failed states | Done |
 | Screen, search and position kept on rotation and after Android closes the app | Done |
 | Layouts for phones, landscape and tablets | Done |
@@ -104,8 +105,10 @@ sequenceDiagram
     DB-->>VM: saved albums
     VM-->>UI: AlbumsUiState
     VM->>Repo: refreshAlbums()
-    Repo->>API: GET technical-test.json
-    alt Success
+    Repo->>API: GET technical-test.json, with the saved ETag
+    alt Not changed (304)
+        Repo-->>VM: success, nothing is written
+    else Changed
         API-->>Repo: tracks
         Repo->>DB: replace all in one transaction
         DB-->>VM: new albums
@@ -116,7 +119,7 @@ sequenceDiagram
     end
 ```
 
-The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md), [no pagination](docs/adr/0002-no-paging-yet.md), [one activity with Navigation Compose](docs/adr/0003-one-activity-with-navigation-compose.md) and [favourites in their own table](docs/adr/0004-favourites-in-their-own-table.md).
+The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md), [no pagination](docs/adr/0002-no-paging-yet.md), [one activity with Navigation Compose](docs/adr/0003-one-activity-with-navigation-compose.md), [favourites in their own table](docs/adr/0004-favourites-in-their-own-table.md) and [downloading the feed only when it changed](docs/adr/0005-download-the-feed-only-when-it-changed.md).
 
 ## Main choices
 
@@ -131,6 +134,7 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 | Favourites in their own table | An update cannot erase them, and a tap does not reload the tracks | Some ViewModels combine two sources |
 | Search in memory | Results follow each letter, offline, with no index. Tracks are read only during a search, outside the main thread | To revisit with a database text search if the feed grows a lot |
 | Room as the source of truth | Albums stay available offline, with one path from data to screen | A database schema to maintain |
+| `ETag` saved with the tracks | An unchanged feed is not downloaded or written again | A change to what is saved from the feed must clear it |
 | Separate network, database and domain models | A feed or schema change stays inside `:data` | Small mappers to maintain |
 | Retrofit and Kotlin Serialization | Already in the project, suited to coroutines and Kotlin | None added |
 | Coil | Already in the project, made for Compose, with image caching | None added |
