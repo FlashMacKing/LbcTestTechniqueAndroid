@@ -143,6 +143,8 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 
 ## Problems found and fixed
 
+The two about an empty answer and an unreadable database were in my own first version. The final check found them.
+
 | Problem in the original project | Fix |
 |---|---|
 | The build failed because the libraries need SDK 36 | Compile against SDK 36 |
@@ -158,6 +160,8 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 | The clock and battery were white on white when the phone was in dark mode | Orange status bar with white icons |
 | Content could sit under the camera cutout in landscape | The screen respects the cutout |
 | The detail screen added a second launcher icon, and other apps could open it | It is no longer a separate activity |
+| An empty answer from the server would erase every saved album | It counts as a failed update |
+| A database that cannot be opened would crash the app at each start | Shows the error, and reads again until it works |
 | The detail screen never received the chosen album | The album id is part of the route |
 
 ## Tests

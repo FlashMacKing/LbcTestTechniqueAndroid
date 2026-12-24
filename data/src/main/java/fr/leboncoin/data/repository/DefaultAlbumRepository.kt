@@ -4,6 +4,7 @@ import android.util.Log
 import fr.leboncoin.data.local.AlbumRow
 import fr.leboncoin.data.local.TrackDao
 import fr.leboncoin.data.local.TrackEntity
+import fr.leboncoin.data.local.retryWhileUnreadable
 import fr.leboncoin.data.mapper.toDomain
 import fr.leboncoin.data.mapper.toEntity
 import fr.leboncoin.data.remote.api.AlbumApiService
@@ -19,6 +20,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import retrofit2.HttpException
 import retrofit2.Response
+import java.io.IOException
 import java.net.HttpURLConnection.HTTP_NOT_MODIFIED
 import javax.inject.Inject
 
@@ -31,19 +33,24 @@ internal class DefaultAlbumRepository @Inject constructor(
     override fun observeAlbums(): Flow<List<Album>> = trackDao.observeAlbums()
         .distinctUntilChanged()
         .map { albums -> albums.map(AlbumRow::toDomain) }
+        // At start, looks like nothing is saved: the refresh fails too, so the screen shows an error, not a wait.
+        .retryWhileUnreadable { emit(emptyList()) }
 
     override fun observeTracks(): Flow<List<Track>> = trackDao.observeAll()
         .distinctUntilChanged()
         .map { tracks -> tracks.map(TrackEntity::toDomain) }
+        .retryWhileUnreadable()
         .flowOn(Dispatchers.Default)
 
     override fun observeTrack(id: Int): Flow<Track?> = trackDao.observeById(id)
         .distinctUntilChanged()
         .map { it?.toDomain() }
+        .retryWhileUnreadable()
 
     override fun observeTracks(albumId: Int): Flow<List<Track>> = trackDao.observeByAlbumId(albumId)
         .distinctUntilChanged()
         .map { tracks -> tracks.map(TrackEntity::toDomain) }
+        .retryWhileUnreadable()
 
     override suspend fun refreshAlbums(): Result<Int> = withContext(Dispatchers.Default) {
         try {
@@ -53,6 +60,8 @@ internal class DefaultAlbumRepository @Inject constructor(
                 Result.success(trackDao.count())
             } else {
                 val tracks = response.requireBody().map { it.toEntity() }
+                // More likely a mistake of the server than the end of all albums.
+                if (tracks.isEmpty() && trackDao.count() > 0) throw IOException("The feed is empty")
                 trackDao.replaceAll(tracks, etag = response.headers()["ETag"])
                 Result.success(tracks.size)
             }

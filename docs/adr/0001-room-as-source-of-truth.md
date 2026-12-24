@@ -9,7 +9,7 @@ The app must show its data offline, including after a restart. The feed has 5,00
 ## Decision
 
 - The screen reads albums only from a Room database. The network only refreshes that database.
-- A successful refresh replaces every row in one transaction. A failed refresh changes nothing.
+- A successful refresh replaces every row in one transaction. A failed refresh changes nothing. An empty feed counts as a failure when albums are saved.
 - `AlbumRepository` exposes `observeAlbums()` to read and `refreshAlbums()` to update. A refresh returns how many albums it received, so the screen can tell an empty feed from albums that are still being saved.
 
 ## Alternatives

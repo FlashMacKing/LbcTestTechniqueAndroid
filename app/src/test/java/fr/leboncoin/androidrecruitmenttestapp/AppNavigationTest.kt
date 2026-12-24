@@ -64,6 +64,7 @@ class AppNavigationTest {
 
     @Test
     fun `an album opens its tracks, a track opens its details, and back returns step by step`() {
+        ignoreDoubleTapTime()
         composeRule.onNodeWithText("Album #2").performClick()
         composeRule.onNodeWithText("title 51").assertIsDisplayed()
         composeRule.onNodeWithText("title 1").assertDoesNotExist()
@@ -212,7 +213,7 @@ class AppNavigationTest {
 
     @Test
     fun `a double tap on an album does not act on the track that appears under the finger`() {
-        composeRule.onNodeWithText("Album #1").assertIsDisplayed()
+        ignoreDoubleTapTime()
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Album #1").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(200)
@@ -291,6 +292,7 @@ class AppNavigationTest {
 
     @Test
     fun `tapping two albums at once opens only the first`() {
+        ignoreDoubleTapTime()
         val second = composeRule.onNodeWithText("Album #2").fetchSemanticsNode()
         composeRule.mainClock.autoAdvance = false
 
@@ -305,7 +307,7 @@ class AppNavigationTest {
 
     @Test
     fun `back works during the opening animation, and a second tap keeps the app open`() {
-        composeRule.onNodeWithText("Album #1").assertIsDisplayed()
+        ignoreDoubleTapTime()
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Album #1").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(100)
@@ -321,6 +323,7 @@ class AppNavigationTest {
     }
 
     private fun openAlbum(id: Int) {
+        ignoreDoubleTapTime()
         composeRule.onNodeWithText("Album #$id").performClick()
         composeRule.onNodeWithText("50 tracks").assertIsDisplayed()
         ignoreDoubleTapTime()
@@ -328,6 +331,7 @@ class AppNavigationTest {
 
     /** With [useField], the search field shows the same text as the track. */
     private fun openTrack(title: String, useField: Boolean = false) {
+        ignoreDoubleTapTime()
         if (useField) {
             composeRule.onNode(hasText(title) and !hasSetTextAction()).performClick()
         } else {

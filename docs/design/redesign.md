@@ -47,7 +47,7 @@ There is no top bar on the first screen: the tabs already name the page.
 | Albums | Update after a pull | The saved albums, with the refresh indicator |
 | Albums | Update failed or offline | "Couldn't update. Showing saved albums." and Retry, above the saved albums |
 | Albums | Failed with nothing saved | "Couldn't load albums", "Check your connection and try again." and Try again |
-| Albums | Empty feed | "No albums yet", "There is nothing to show for now." and Try again |
+| Albums | Empty feed, with nothing saved | "No albums yet", "There is nothing to show for now." and Try again |
 | Albums | Search without a match | "No results for “zz”", "Check the spelling or try fewer words." and Clear search |
 | Favourites | None | "No favourites yet", "Tap the heart on a track to find it here." and Browse albums |
 | Album | No longer in the feed | "Album not found", "It may have been removed." and Back to albums |
@@ -60,7 +60,7 @@ There is no top bar on the first screen: the tabs already name the page.
 - **Tabs:** each one keeps its position, and the search text stays on the Albums tab.
 - **Browse albums:** opens the Albums tab.
 - **See all:** returns to the album if the user came from it, and opens it otherwise.
-- **A quick double tap:** does one thing only. It opens one screen, or removes one favourite.
+- **A quick double tap:** does one thing only. It opens one screen, or removes one favourite. On the first screen, taps on albums and tracks are ignored for 300 ms after the content changes place.
 - **Rotation, process death and return from another screen:** keep the tab, the search text and the position.
 
 ## Components
