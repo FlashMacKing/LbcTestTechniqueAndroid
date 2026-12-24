@@ -139,6 +139,25 @@ class DefaultAlbumRepositoryTest {
         assertEquals("etag", dao.feedEtag())
     }
 
+    @Test
+    fun `an empty feed is a failure when tracks are saved, and keeps them`() = runTest {
+        repository { listOf(dto(7)) }.refreshAlbums()
+        val repository = repositoryAnswering { ok(emptyList(), etag = "empty") }
+
+        val result = repository.refreshAlbums()
+
+        assertEquals(true, result.isFailure)
+        assertEquals(listOf(track(7)), repository.observeTracks().first())
+        assertEquals("etag", dao.feedEtag())
+    }
+
+    @Test
+    fun `an empty feed is a success when nothing is saved`() = runTest {
+        val repository = repositoryAnswering { ok(emptyList(), etag = "empty") }
+
+        assertEquals(Result.success(0), repository.refreshAlbums())
+    }
+
     private fun repository(feed: () -> List<TrackDto>) = repositoryAnswering { ok(feed(), etag = "etag") }
 
     private fun repositoryAnswering(respond: () -> Response<List<TrackDto>>) = DefaultAlbumRepository(
