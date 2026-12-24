@@ -51,6 +51,10 @@ Loading, error and empty feed show no search field, because there is nothing to 
 5. Clearing the text returns to the previous position.
 6. Typing stays smooth with 5,000 albums, and no letter is lost.
 
+## Known limit
+
+In phone landscape, the open keyboard leaves room for only the top of the results. The search key closes it.
+
 ## Out of scope
 
 Search by number, search history and suggestions.
