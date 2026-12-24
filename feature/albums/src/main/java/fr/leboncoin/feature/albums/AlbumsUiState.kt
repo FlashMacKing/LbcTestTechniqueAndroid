@@ -1,6 +1,6 @@
 package fr.leboncoin.feature.albums
 
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 
 data class AlbumsUiState(
     val content: AlbumsContent = AlbumsContent.Loading,
@@ -20,7 +20,7 @@ sealed interface AlbumsContent {
 
     /** [albums] is empty when no title matches [query], or when [onlyFavorites] is on and there are no favourites. */
     data class Albums(
-        val albums: List<Album>,
+        val albums: List<Track>,
         val updateFailed: Boolean,
         val favoriteIds: Set<Int> = emptySet(),
         val onlyFavorites: Boolean = false,

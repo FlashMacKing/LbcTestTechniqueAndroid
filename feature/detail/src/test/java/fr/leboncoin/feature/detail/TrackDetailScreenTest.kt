@@ -31,7 +31,7 @@ import coil3.intercept.Interceptor
 import coil3.request.ErrorResult
 import coil3.request.SuccessResult
 import com.adevinta.spark.SparkTheme
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -44,17 +44,17 @@ import java.io.IOException
 
 @OptIn(DelicateCoilApi::class)
 @RunWith(AndroidJUnit4::class)
-class AlbumDetailScreenTest {
+class TrackDetailScreenTest {
 
     @get:Rule
     val composeRule = createComposeRule()
 
-    private val album = Album(id = 7, albumId = 3, title = "title", imageUrl = "large", thumbnailUrl = "small")
+    private val track = Track(id = 7, albumId = 3, title = "title", imageUrl = "large", thumbnailUrl = "small")
     private val availableImages = mutableSetOf("large", "small")
     private var backCount = 0
     private var backToAlbumsCount = 0
-    private val clickedTracks = mutableListOf<Album>()
-    private val tracks = List(50) { album.copy(id = it + 1, title = "track ${it + 1}") }
+    private val clickedTracks = mutableListOf<Track>()
+    private val tracks = List(50) { track.copy(id = it + 1, title = "track ${it + 1}") }
 
     @Before
     fun setUp() = SingletonImageLoader.setUnsafe(
@@ -78,7 +78,7 @@ class AlbumDetailScreenTest {
 
     @Test
     fun `shows the title and the numbers`() {
-        show(AlbumDetailUiState.Content(album, isFavorite = false))
+        show(TrackDetailUiState.Content(track, isFavorite = false))
 
         composeRule.onNodeWithText("title").assertIsDisplayed()
         composeRule.onNodeWithText("Album #3").assertIsDisplayed()
@@ -90,7 +90,7 @@ class AlbumDetailScreenTest {
     fun `keeps the small image when the large one fails`() {
         availableImages -= "large"
 
-        show(AlbumDetailUiState.Content(album, isFavorite = false))
+        show(TrackDetailUiState.Content(track, isFavorite = false))
 
         composeRule.onNodeWithText(IMAGE_ERROR).assertDoesNotExist()
     }
@@ -99,7 +99,7 @@ class AlbumDetailScreenTest {
     fun `announces that no image could be loaded and keeps the text`() {
         availableImages.clear()
 
-        show(AlbumDetailUiState.Content(album, isFavorite = false))
+        show(TrackDetailUiState.Content(track, isFavorite = false))
 
         composeRule.onNodeWithText(IMAGE_ERROR).assertIsDisplayed()
         composeRule.onNode(isPoliteLiveRegion).assertIsDisplayed()
@@ -109,7 +109,7 @@ class AlbumDetailScreenTest {
     @Test
     fun `retry loads the image again`() {
         availableImages.clear()
-        show(AlbumDetailUiState.Content(album, isFavorite = false))
+        show(TrackDetailUiState.Content(track, isFavorite = false))
         composeRule.onNodeWithText("Retry").performClick()
         composeRule.onNodeWithText(IMAGE_ERROR).assertIsDisplayed()
 
@@ -121,17 +121,17 @@ class AlbumDetailScreenTest {
 
     @Test
     fun `loading is announced`() {
-        show(AlbumDetailUiState.Loading)
+        show(TrackDetailUiState.Loading)
 
-        composeRule.onNodeWithContentDescription("Loading album").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Loading track").assertIsDisplayed()
         composeRule.onNode(isPoliteLiveRegion).assertIsDisplayed()
     }
 
     @Test
-    fun `an unknown album offers a way back`() {
-        show(AlbumDetailUiState.NotFound)
+    fun `an unknown track offers a way back`() {
+        show(TrackDetailUiState.NotFound)
 
-        composeRule.onNodeWithText("Album not found").assertIsDisplayed()
+        composeRule.onNodeWithText("Track not found").assertIsDisplayed()
         composeRule.onNodeWithText("Back to albums").performClick()
 
         assertEquals(1, backToAlbumsCount)
@@ -142,8 +142,8 @@ class AlbumDetailScreenTest {
         var isFavorite by mutableStateOf(false)
         composeRule.setContent {
             SparkTheme {
-                AlbumDetailScreen(
-                    uiState = AlbumDetailUiState.Content(album, isFavorite),
+                TrackDetailScreen(
+                    uiState = TrackDetailUiState.Content(track, isFavorite),
                     onBack = {},
                     onBackToAlbums = {},
                     onFavoriteChange = { isFavorite = it },
@@ -157,15 +157,15 @@ class AlbumDetailScreenTest {
     }
 
     @Test
-    fun `an unknown album has no heart`() {
-        show(AlbumDetailUiState.NotFound)
+    fun `an unknown track has no heart`() {
+        show(TrackDetailUiState.NotFound)
 
         composeRule.onNode(isToggleable()).assertDoesNotExist()
     }
 
     @Test
     fun `the back arrow goes back`() {
-        show(AlbumDetailUiState.Content(album, isFavorite = false))
+        show(TrackDetailUiState.Content(track, isFavorite = false))
 
         composeRule.onNodeWithContentDescription("Back").performClick()
 
@@ -175,7 +175,7 @@ class AlbumDetailScreenTest {
     @Test
     @Config(qualifiers = "w400dp-h800dp")
     fun `narrow screens put the text below the image`() {
-        show(AlbumDetailUiState.Content(album, isFavorite = false))
+        show(TrackDetailUiState.Content(track, isFavorite = false))
 
         val title = composeRule.onNodeWithText("title").getUnclippedBoundsInRoot()
         assertEquals(16.dp, title.left)
@@ -185,7 +185,7 @@ class AlbumDetailScreenTest {
     @Test
     @Config(qualifiers = "w600dp-h400dp")
     fun `wide screens put the text beside the image`() {
-        show(AlbumDetailUiState.Content(album, isFavorite = false))
+        show(TrackDetailUiState.Content(track, isFavorite = false))
 
         val title = composeRule.onNodeWithText("title").getUnclippedBoundsInRoot()
         assertTrue(title.left > 176.dp)
@@ -241,7 +241,7 @@ class AlbumDetailScreenTest {
 
     @Test
     fun `an album with one track has no row`() {
-        show(AlbumDetailUiState.Content(album, isFavorite = false))
+        show(TrackDetailUiState.Content(track, isFavorite = false))
 
         composeRule.onNodeWithText("More from this album").assertDoesNotExist()
     }
@@ -257,15 +257,15 @@ class AlbumDetailScreenTest {
 
     private fun showWithTracks(openId: Int) {
         val (open, others) = tracks.partition { it.id == openId }
-        show(AlbumDetailUiState.Content(open.single(), isFavorite = false, otherTracks = others))
+        show(TrackDetailUiState.Content(open.single(), isFavorite = false, otherTracks = others))
     }
 
     private val isPoliteLiveRegion =
         SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
 
-    private fun show(uiState: AlbumDetailUiState) = composeRule.setContent {
+    private fun show(uiState: TrackDetailUiState) = composeRule.setContent {
         SparkTheme {
-            AlbumDetailScreen(
+            TrackDetailScreen(
                 uiState = uiState,
                 onBack = { backCount++ },
                 onBackToAlbums = { backToAlbumsCount++ },

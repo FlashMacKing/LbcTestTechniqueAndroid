@@ -30,7 +30,7 @@ import com.adevinta.spark.components.placeholder.textPlaceholder
 import com.adevinta.spark.components.tags.TagTinted
 import com.adevinta.spark.components.text.Text
 import fr.leboncoin.core.ui.FavoriteButton
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 
 private val ItemSize = 120.dp
 private val TextPadding = 14.dp
@@ -38,9 +38,9 @@ private val TextPadding = 14.dp
 @OptIn(ExperimentalSparkApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun AlbumItem(
-    album: Album,
+    album: Track,
     isFavorite: Boolean,
-    onClick: (Album) -> Unit,
+    onClick: (Track) -> Unit,
     onFavoriteChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {

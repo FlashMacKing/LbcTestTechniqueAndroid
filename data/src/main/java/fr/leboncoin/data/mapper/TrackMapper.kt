@@ -1,10 +1,10 @@
 package fr.leboncoin.data.mapper
 
-import fr.leboncoin.data.local.AlbumEntity
-import fr.leboncoin.data.remote.model.AlbumDto
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.data.local.TrackEntity
+import fr.leboncoin.data.remote.model.TrackDto
+import fr.leboncoin.domain.model.Track
 
-internal fun AlbumDto.toEntity() = AlbumEntity(
+internal fun TrackDto.toEntity() = TrackEntity(
     id = id,
     albumId = albumId,
     title = title,
@@ -12,7 +12,7 @@ internal fun AlbumDto.toEntity() = AlbumEntity(
     thumbnailUrl = thumbnailUrl,
 )
 
-internal fun AlbumEntity.toDomain() = Album(
+internal fun TrackEntity.toDomain() = Track(
     id = id,
     albumId = albumId,
     title = title,

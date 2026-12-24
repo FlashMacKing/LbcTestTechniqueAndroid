@@ -1,7 +1,7 @@
 package fr.leboncoin.feature.albums
 
 import androidx.lifecycle.SavedStateHandle
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import fr.leboncoin.domain.repository.AlbumRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
@@ -30,7 +30,7 @@ class AlbumsViewModelTest {
     private val favorites = FakeFavoriteRepository()
     private val savedState = SavedStateHandle()
     private val albums = listOf(
-        Album(id = 1, albumId = 1, title = "t", imageUrl = "u", thumbnailUrl = "tu")
+        Track(id = 1, albumId = 1, title = "t", imageUrl = "u", thumbnailUrl = "tu")
     )
 
     @Test
@@ -162,7 +162,7 @@ class AlbumsViewModelTest {
         assertEquals(listOf(second), viewModel.shownAlbums().albums)
 
         viewModel.setFavorite(2, isFavorite = false)
-        assertEquals(emptyList<Album>(), viewModel.shownAlbums().albums)
+        assertEquals(emptyList<Track>(), viewModel.shownAlbums().albums)
 
         viewModel.setOnlyFavorites(false)
         assertEquals(albums + second, viewModel.shownAlbums().albums)
@@ -219,7 +219,7 @@ class AlbumsViewModelTest {
         assertEquals(albums, viewModel.shownAlbums().albums)
 
         runCurrent()
-        assertEquals(emptyList<Album>(), viewModel.shownAlbums().albums)
+        assertEquals(emptyList<Track>(), viewModel.shownAlbums().albums)
     }
 
     @Test
@@ -230,7 +230,7 @@ class AlbumsViewModelTest {
         val restored = observedViewModel()
 
         assertEquals("missing", restored.shownAlbums().query)
-        assertEquals(emptyList<Album>(), restored.shownAlbums().albums)
+        assertEquals(emptyList<Track>(), restored.shownAlbums().albums)
     }
 
     @Test
@@ -249,7 +249,7 @@ class AlbumsViewModelTest {
 
     private fun AlbumsViewModel.shownAlbums() = uiState.value.content as AlbumsContent.Albums
 
-    private fun AlbumsViewModel.shownTitles() = shownAlbums().albums.map(Album::title)
+    private fun AlbumsViewModel.shownTitles() = shownAlbums().albums.map(Track::title)
 
     private fun loaded(updateFailed: Boolean) = AlbumsUiState(AlbumsContent.Albums(albums, updateFailed))
 
@@ -259,13 +259,13 @@ class AlbumsViewModelTest {
         }
 
     private class FakeAlbumRepository : AlbumRepository {
-        val saved = MutableStateFlow(emptyList<Album>())
+        val saved = MutableStateFlow(emptyList<Track>())
         var pending = CompletableDeferred<Result<Int>>()
         var refreshCount = 0
 
-        override fun observeAlbums() = saved
+        override fun observeTracks() = saved
 
-        override fun observeAlbum(id: Int) = throw NotImplementedError("The list does not read one album")
+        override fun observeTrack(id: Int) = throw NotImplementedError("The list does not read one album")
 
         override fun observeTracks(albumId: Int) = throw NotImplementedError("The list does not read one album")
 
@@ -275,7 +275,7 @@ class AlbumsViewModelTest {
             return pending.await()
         }
 
-        fun succeed(albums: List<Album>) {
+        fun succeed(albums: List<Track>) {
             saved.value = albums
             pending.complete(Result.success(albums.size))
         }

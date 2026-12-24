@@ -1,0 +1,77 @@
+package fr.leboncoin.data.local
+
+import android.database.sqlite.SQLiteConstraintException
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class TrackDaoTest {
+
+    private val database = Room
+        .inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext(), AlbumDatabase::class.java)
+        .build()
+    private val dao = database.trackDao()
+
+    @After
+    fun tearDown() = database.close()
+
+    @Test
+    fun `is empty before the first save`() = runTest {
+        assertEquals(emptyList<TrackEntity>(), dao.observeAll().first())
+    }
+
+    @Test
+    fun `returns saved tracks ordered by id`() = runTest {
+        dao.replaceAll(listOf(track(2), track(1)))
+
+        assertEquals(listOf(track(1), track(2)), dao.observeAll().first())
+    }
+
+    @Test
+    fun `replaces changed tracks and removes missing ones`() = runTest {
+        dao.replaceAll(listOf(track(1), track(2)))
+
+        dao.replaceAll(listOf(track(2, title = "new")))
+
+        assertEquals(listOf(track(2, title = "new")), dao.observeAll().first())
+    }
+
+    @Test
+    fun `keeps the previous tracks when a replacement fails`() = runTest {
+        dao.replaceAll(listOf(track(1)))
+
+        assertThrows(SQLiteConstraintException::class.java) {
+            runBlocking { dao.replaceAll(listOf(track(2), track(2))) }
+        }
+
+        assertEquals(listOf(track(1)), dao.observeAll().first())
+    }
+
+    @Test
+    fun `finds one track by its id`() = runTest {
+        dao.replaceAll(listOf(track(1), track(2)))
+
+        assertEquals(track(2), dao.observeById(2).first())
+        assertEquals(null, dao.observeById(3).first())
+    }
+
+    @Test
+    fun `finds the tracks of one album, ordered by id`() = runTest {
+        dao.replaceAll(listOf(track(3), track(2).copy(albumId = 2), track(1)))
+
+        assertEquals(listOf(track(1), track(3)), dao.observeByAlbumId(1).first())
+        assertEquals(emptyList<TrackEntity>(), dao.observeByAlbumId(3).first())
+    }
+
+    private fun track(id: Int, title: String = "title") =
+        TrackEntity(id = id, albumId = 1, title = title, imageUrl = "large", thumbnailUrl = "small")
+}

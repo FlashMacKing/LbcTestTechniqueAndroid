@@ -3,7 +3,7 @@ package fr.leboncoin.data.remote.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-internal data class AlbumDto(
+internal data class TrackDto(
     val id: Int,
     val albumId: Int,
     val title: String,

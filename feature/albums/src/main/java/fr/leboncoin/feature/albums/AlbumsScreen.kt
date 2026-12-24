@@ -66,7 +66,7 @@ import com.adevinta.spark.icons.SearchOutline
 import com.adevinta.spark.icons.SparkIcons
 import com.adevinta.spark.icons.WarningOutline
 import fr.leboncoin.core.ui.ScreenMessage
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 
 private val ScreenPadding = 16.dp
 private val WideWindowMinWidth = 600.dp
@@ -74,7 +74,7 @@ private const val PLACEHOLDER_COUNT = 10
 
 @Composable
 fun AlbumsRoute(
-    onAlbumClick: (Album) -> Unit,
+    onAlbumClick: (Track) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AlbumsViewModel = hiltViewModel(),
 ) {
@@ -95,7 +95,7 @@ fun AlbumsRoute(
 @Composable
 internal fun AlbumsScreen(
     uiState: AlbumsUiState,
-    onAlbumClick: (Album) -> Unit,
+    onAlbumClick: (Track) -> Unit,
     onRefresh: () -> Unit,
     onFavoriteChange: (id: Int, isFavorite: Boolean) -> Unit,
     onOnlyFavoritesChange: (Boolean) -> Unit,
@@ -175,7 +175,7 @@ private fun RefreshButton(isRefreshing: Boolean, onClick: () -> Unit) {
 @Composable
 private fun AlbumsList(
     content: AlbumsContent.Albums,
-    onAlbumClick: (Album) -> Unit,
+    onAlbumClick: (Track) -> Unit,
     onRetry: () -> Unit,
     onFavoriteChange: (id: Int, isFavorite: Boolean) -> Unit,
     onOnlyFavoritesChange: (Boolean) -> Unit,
@@ -254,7 +254,7 @@ private fun AlbumsList(
             horizontalArrangement = Arrangement.spacedBy(ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(ScreenPadding),
         ) {
-            items(items = content.albums, key = Album::id) { album ->
+            items(items = content.albums, key = Track::id) { album ->
                 AlbumItem(
                     album = album,
                     isFavorite = album.id in content.favoriteIds,
@@ -350,7 +350,7 @@ private fun gridPadding(contentPadding: PaddingValues, top: Dp = ScreenPadding):
 }
 
 private val previewAlbums = List(6) { index ->
-    Album(id = index + 1, albumId = 1, title = "accusamus beatae ad facilis", imageUrl = "", thumbnailUrl = "")
+    Track(id = index + 1, albumId = 1, title = "accusamus beatae ad facilis", imageUrl = "", thumbnailUrl = "")
 }
 
 @Preview

@@ -1,7 +1,7 @@
 package fr.leboncoin.data.remote
 
 import fr.leboncoin.data.di.NetworkModule
-import fr.leboncoin.data.remote.model.AlbumDto
+import fr.leboncoin.data.remote.model.TrackDto
 import kotlinx.coroutines.test.runTest
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -33,7 +33,7 @@ class AlbumApiServiceTest {
         val albums = NetworkModule.provideAlbumApiService(retrofit).getAlbums()
 
         assertEquals("https://leboncoin.github.io/android-technical-test/technical-test.json", requestedUrl)
-        assertEquals(listOf(AlbumDto(id = 1, albumId = 3, title = "t", url = "u", thumbnailUrl = "tu")), albums)
+        assertEquals(listOf(TrackDto(id = 1, albumId = 3, title = "t", url = "u", thumbnailUrl = "tu")), albums)
     }
 
     private companion object {

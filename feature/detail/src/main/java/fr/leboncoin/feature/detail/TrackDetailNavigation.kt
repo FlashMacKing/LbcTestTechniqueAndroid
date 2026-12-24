@@ -12,22 +12,22 @@ import androidx.lifecycle.compose.dropUnlessStarted
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import kotlinx.coroutines.delay
 
-fun NavController.navigateToAlbumDetail(id: Int) = navigate(AlbumDetailDestination(id))
+fun NavController.navigateToTrackDetail(id: Int) = navigate(TrackDetailDestination(id))
 
 /** [onBack] returns to the previous screen, which can be another track. [onBackToAlbums] returns to the list. */
-fun NavGraphBuilder.albumDetailScreen(
+fun NavGraphBuilder.trackDetailScreen(
     onBack: () -> Unit,
     onBackToAlbums: () -> Unit,
-    onTrackClick: (Album) -> Unit,
+    onTrackClick: (Track) -> Unit,
 ) {
-    composable<AlbumDetailDestination> { entry ->
+    composable<TrackDetailDestination> { entry ->
         val canBeDoubleTap = isWithinDoubleTap()
         // A second tap during the closing animation would also close the list. Not dropUnlessResumed:
         // it would ignore taps until the opening animation ends.
-        AlbumDetailRoute(
+        TrackDetailRoute(
             onBack = dropUnlessStarted(block = onBack),
             onBackToAlbums = dropUnlessStarted(block = onBackToAlbums),
             onTrackClick = { track ->

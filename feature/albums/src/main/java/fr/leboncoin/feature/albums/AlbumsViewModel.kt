@@ -4,7 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import fr.leboncoin.domain.repository.AlbumRepository
 import fr.leboncoin.domain.repository.FavoriteRepository
 import fr.leboncoin.feature.albums.di.FilterDispatcher
@@ -30,7 +30,7 @@ class AlbumsViewModel @Inject constructor(
 
     val uiState: StateFlow<AlbumsUiState> =
         combine(
-            repository.observeAlbums(),
+            repository.observeTracks(),
             favoriteRepository.observeFavoriteIds(),
             savedStateHandle.getStateFlow(ONLY_FAVORITES, false),
             savedStateHandle.getStateFlow(QUERY, ""),
@@ -79,7 +79,7 @@ class AlbumsViewModel @Inject constructor(
     }
 
     private fun contentOf(
-        albums: List<Album>,
+        albums: List<Track>,
         favoriteIds: Set<Int>,
         onlyFavorites: Boolean,
         query: String,
@@ -103,7 +103,7 @@ class AlbumsViewModel @Inject constructor(
     }
 
     /** The albums whose title contains every word of [query], in any order. */
-    private fun List<Album>.search(query: String): List<Album> {
+    private fun List<Track>.search(query: String): List<Track> {
         if (query.isBlank()) return this
         val words = query.trim().split(whitespace)
         return filter { album -> words.all { album.title.contains(it, ignoreCase = true) } }

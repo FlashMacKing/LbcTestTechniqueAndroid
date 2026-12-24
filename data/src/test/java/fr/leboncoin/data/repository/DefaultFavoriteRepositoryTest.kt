@@ -5,7 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fr.leboncoin.data.local.AlbumDatabase
-import fr.leboncoin.data.local.AlbumEntity
+import fr.leboncoin.data.local.TrackEntity
 import fr.leboncoin.data.local.FavoriteDao
 import fr.leboncoin.data.local.FavoriteEntity
 import kotlinx.coroutines.CompletableDeferred
@@ -54,8 +54,8 @@ class DefaultFavoriteRepositoryTest {
         repository.setFavorite(1, isFavorite = true)
         repository.setFavorite(2, isFavorite = true)
 
-        database.albumDao().replaceAll(
-            listOf(AlbumEntity(id = 1, albumId = 1, title = "new", imageUrl = "large", thumbnailUrl = "small"))
+        database.trackDao().replaceAll(
+            listOf(TrackEntity(id = 1, albumId = 1, title = "new", imageUrl = "large", thumbnailUrl = "small"))
         )
 
         assertEquals(setOf(1, 2), repository.observeFavoriteIds().first())

@@ -27,16 +27,16 @@ import com.adevinta.spark.components.surface.Surface
 import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.ImageOutline
 import com.adevinta.spark.icons.SparkIcons
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 
 private val TrackSize = 96.dp
 
 /** The row scrolls to the edges of the screen, so it applies [contentPadding] itself. */
 @Composable
 internal fun OtherTracks(
-    tracks: List<Album>,
+    tracks: List<Track>,
     state: LazyListState,
-    onTrackClick: (Album) -> Unit,
+    onTrackClick: (Track) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
@@ -53,15 +53,15 @@ internal fun OtherTracks(
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(items = tracks, key = Album::id) { track ->
-                Track(track = track, onClick = { onTrackClick(track) })
+            items(items = tracks, key = Track::id) { track ->
+                TrackThumbnail(track = track, onClick = { onTrackClick(track) })
             }
         }
     }
 }
 
 @Composable
-private fun Track(track: Album, onClick: () -> Unit) {
+private fun TrackThumbnail(track: Track, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         modifier = Modifier

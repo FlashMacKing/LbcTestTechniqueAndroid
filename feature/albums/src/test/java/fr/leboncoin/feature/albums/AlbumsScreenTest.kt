@@ -34,7 +34,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.adevinta.spark.SparkTheme
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -50,12 +50,12 @@ class AlbumsScreenTest {
     val composeRule = createComposeRule()
 
     private var refreshCount = 0
-    private val clickedAlbums = mutableListOf<Album>()
+    private val clickedAlbums = mutableListOf<Track>()
     private val favoriteChanges = mutableListOf<Pair<Int, Boolean>>()
     private val filterChanges = mutableListOf<Boolean>()
     private val queries = mutableListOf<String>()
     private val albums = List(2) { index ->
-        Album(id = index + 1, albumId = 1, title = "title ${index + 1}", imageUrl = "", thumbnailUrl = "")
+        Track(id = index + 1, albumId = 1, title = "title ${index + 1}", imageUrl = "", thumbnailUrl = "")
     }
 
     @Test
@@ -92,7 +92,7 @@ class AlbumsScreenTest {
         composeRule.onNodeWithContentDescription("Favourite: title 2").assertIsOff().performClick()
 
         assertEquals(listOf(1 to false, 2 to true), favoriteChanges)
-        assertEquals(emptyList<Album>(), clickedAlbums)
+        assertEquals(emptyList<Track>(), clickedAlbums)
     }
 
     @Test

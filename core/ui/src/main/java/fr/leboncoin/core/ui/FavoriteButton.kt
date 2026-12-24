@@ -13,7 +13,7 @@ import com.adevinta.spark.icons.SparkIcons
 
 private val HeartIcons = IconToggleButtonIcons(checked = SparkIcons.LikeFill, unchecked = SparkIcons.LikeOutline)
 
-/** Read with the [title] of its album, because a list shows many identical hearts. */
+/** Read with the [title] of its track, because a list shows many identical hearts. */
 @OptIn(ExperimentalSparkApi::class)
 @Composable
 fun FavoriteButton(

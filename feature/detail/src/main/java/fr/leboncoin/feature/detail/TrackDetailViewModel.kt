@@ -5,7 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import fr.leboncoin.domain.repository.AlbumRepository
 import fr.leboncoin.domain.repository.FavoriteRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,34 +20,34 @@ import javax.inject.Inject
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
-class AlbumDetailViewModel @Inject constructor(
+class TrackDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val albumRepository: AlbumRepository,
     private val favoriteRepository: FavoriteRepository,
 ) : ViewModel() {
 
-    private val id = savedStateHandle.toRoute<AlbumDetailDestination>().id
+    private val id = savedStateHandle.toRoute<TrackDetailDestination>().id
 
-    val uiState: StateFlow<AlbumDetailUiState> =
-        albumRepository.observeAlbum(id).flatMapLatest { album ->
-            if (album == null) flowOf(AlbumDetailUiState.NotFound) else observeContent(album)
+    val uiState: StateFlow<TrackDetailUiState> =
+        albumRepository.observeTrack(id).flatMapLatest { track ->
+            if (track == null) flowOf(TrackDetailUiState.NotFound) else observeContent(track)
         }.stateIn(
             scope = viewModelScope,
             // Keeps following the database behind another track, so this one never returns with an old heart.
             started = SharingStarted.Lazily,
-            initialValue = AlbumDetailUiState.Loading,
+            initialValue = TrackDetailUiState.Loading,
         )
 
     fun setFavorite(isFavorite: Boolean) {
         viewModelScope.launch { favoriteRepository.setFavorite(id, isFavorite) }
     }
 
-    private fun observeContent(album: Album) = combine(
-        albumRepository.observeTracks(album.albumId),
+    private fun observeContent(track: Track) = combine(
+        albumRepository.observeTracks(track.albumId),
         favoriteRepository.observeFavoriteIds(),
     ) { tracks, favoriteIds ->
-        AlbumDetailUiState.Content(
-            album = album,
+        TrackDetailUiState.Content(
+            track = track,
             isFavorite = id in favoriteIds,
             otherTracks = tracks.filter { it.id != id },
         )
