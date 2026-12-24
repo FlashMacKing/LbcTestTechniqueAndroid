@@ -365,6 +365,8 @@ class AlbumsScreenTest {
         composeRule.onNodeWithContentDescription("50 tracks").assertIsDisplayed().assert(isPoliteLiveRegion)
         composeRule.onNodeWithText("title 2").performClick()
         composeRule.onNodeWithContentDescription("Favourite: title 1").assertIsOn().performClick()
+        // Two hearts in a row both count, although the first one changed the other tab.
+        favoritesState = FavoritesUiState(tracks.take(3))
         composeRule.onNodeWithContentDescription("Favourite: title 2").assertIsOff().performClick()
 
         assertEquals(listOf(tracks[1]), clickedTracks)

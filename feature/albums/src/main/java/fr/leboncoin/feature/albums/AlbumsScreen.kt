@@ -87,7 +87,14 @@ internal fun AlbumsScreen(
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(AlbumsTab.Albums) }
     // The second tap of a double tap must not act on what has just moved under the finger.
-    val canBeDoubleTap = isWithinDoubleTap(listOf(selectedTab, albums.content.layout(), favorites))
+    val canBeDoubleTap = isWithinDoubleTap(
+        listOf(
+            selectedTab,
+            albums.content.layout(),
+            // A heart in the results moves nothing, so the next one can be tapped at once.
+            if (selectedTab == AlbumsTab.Favorites) favorites else favorites.removedId,
+        )
+    )
     // Keeps the position and the search text of the tab that is not shown.
     val tabStates = rememberSaveableStateHolder()
     // The default insets ignore the camera cutout, which covers content in landscape.

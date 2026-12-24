@@ -33,7 +33,7 @@ internal class DefaultAlbumRepository @Inject constructor(
     override fun observeAlbums(): Flow<List<Album>> = trackDao.observeAlbums()
         .distinctUntilChanged()
         .map { albums -> albums.map(AlbumRow::toDomain) }
-        // Looks like nothing is saved. The refresh fails too, so the screen shows an error, not a wait.
+        // At start, looks like nothing is saved: the refresh fails too, so the screen shows an error, not a wait.
         .retryWhileUnreadable { emit(emptyList()) }
 
     override fun observeTracks(): Flow<List<Track>> = trackDao.observeAll()
