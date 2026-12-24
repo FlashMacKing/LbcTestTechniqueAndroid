@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -51,6 +52,7 @@ class AlbumDetailScreenTest {
     private val album = Album(id = 7, albumId = 3, title = "title", imageUrl = "large", thumbnailUrl = "small")
     private val availableImages = mutableSetOf("large", "small")
     private var backCount = 0
+    private var backToAlbumsCount = 0
     private val clickedTracks = mutableListOf<Album>()
     private val tracks = List(50) { album.copy(id = it + 1, title = "track ${it + 1}") }
 
@@ -132,7 +134,7 @@ class AlbumDetailScreenTest {
         composeRule.onNodeWithText("Album not found").assertIsDisplayed()
         composeRule.onNodeWithText("Back to albums").performClick()
 
-        assertEquals(1, backCount)
+        assertEquals(1, backToAlbumsCount)
     }
 
     @Test
@@ -143,6 +145,7 @@ class AlbumDetailScreenTest {
                 AlbumDetailScreen(
                     uiState = AlbumDetailUiState.Content(album, isFavorite),
                     onBack = {},
+                    onBackToAlbums = {},
                     onFavoriteChange = { isFavorite = it },
                     onTrackClick = {},
                 )
@@ -198,6 +201,8 @@ class AlbumDetailScreenTest {
             .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
         assertEquals(16.dp, composeRule.onNodeWithContentDescription("track 8").getUnclippedBoundsInRoot().left)
         composeRule.onNodeWithContentDescription("track 7").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("track 8")
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
         composeRule.onNodeWithContentDescription("track 8").performClick()
 
         assertEquals(listOf(tracks[7]), clickedTracks)
@@ -263,6 +268,7 @@ class AlbumDetailScreenTest {
             AlbumDetailScreen(
                 uiState = uiState,
                 onBack = { backCount++ },
+                onBackToAlbums = { backToAlbumsCount++ },
                 onFavoriteChange = {},
                 onTrackClick = { clickedTracks += it },
             )

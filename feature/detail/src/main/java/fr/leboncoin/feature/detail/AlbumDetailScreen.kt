@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -61,6 +62,7 @@ private val MinImageSize = 160.dp
 @Composable
 internal fun AlbumDetailRoute(
     onBack: () -> Unit,
+    onBackToAlbums: () -> Unit,
     onTrackClick: (Album) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AlbumDetailViewModel = hiltViewModel(),
@@ -70,6 +72,7 @@ internal fun AlbumDetailRoute(
     AlbumDetailScreen(
         uiState = uiState,
         onBack = onBack,
+        onBackToAlbums = onBackToAlbums,
         onFavoriteChange = viewModel::setFavorite,
         onTrackClick = onTrackClick,
         modifier = modifier,
@@ -81,6 +84,7 @@ internal fun AlbumDetailRoute(
 internal fun AlbumDetailScreen(
     uiState: AlbumDetailUiState,
     onBack: () -> Unit,
+    onBackToAlbums: () -> Unit,
     onFavoriteChange: (Boolean) -> Unit,
     onTrackClick: (Album) -> Unit,
     modifier: Modifier = Modifier,
@@ -121,7 +125,7 @@ internal fun AlbumDetailScreen(
                 title = stringResource(R.string.detail_not_found_title),
                 message = stringResource(R.string.detail_not_found_message),
                 action = stringResource(R.string.detail_not_found_action),
-                onAction = onBack,
+                onAction = onBackToAlbums,
                 modifier = contentModifier,
             )
             is AlbumDetailUiState.Content -> AlbumContent(uiState, onTrackClick, contentModifier)
@@ -137,6 +141,10 @@ private fun AlbumContent(
     modifier: Modifier = Modifier,
 ) {
     val album = content.album
+    // After the last track there is no next one, so the row starts at the first.
+    val nextTrack = content.otherTracks.indexOfFirst { it.id > album.id }.coerceAtLeast(0)
+    // Held here, so the row keeps its position when a rotation changes the layout.
+    val tracksState = rememberLazyListState(initialFirstVisibleItemIndex = nextTrack)
     ImageAndText(
         modifier = modifier,
         image = { AlbumImage(album.imageUrl, album.thumbnailUrl, it) },
@@ -153,8 +161,8 @@ private fun AlbumContent(
         belowText = { padding ->
             if (content.otherTracks.isNotEmpty()) {
                 OtherTracks(
-                    openId = album.id,
                     tracks = content.otherTracks,
+                    state = tracksState,
                     onTrackClick = onTrackClick,
                     contentPadding = padding,
                     modifier = Modifier.padding(top = 12.dp),
@@ -271,5 +279,13 @@ private fun NotFoundPreview() = ScreenPreview(AlbumDetailUiState.NotFound)
 
 @Composable
 private fun ScreenPreview(uiState: AlbumDetailUiState) {
-    SparkTheme { AlbumDetailScreen(uiState = uiState, onBack = {}, onFavoriteChange = {}, onTrackClick = {}) }
+    SparkTheme {
+        AlbumDetailScreen(
+            uiState = uiState,
+            onBack = {},
+            onBackToAlbums = {},
+            onFavoriteChange = {},
+            onTrackClick = {},
+        )
+    }
 }

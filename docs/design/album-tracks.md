@@ -19,9 +19,10 @@ Status: approved, 2026-12-24
 
 ## Interactions
 
-- **Tap a track:** opens its details.
+- **Tap a track:** opens its details. Taps are ignored for 300 ms after a screen appears, so a double tap opens one screen.
 - **Back:** returns to the previous track, then to the list.
-- **Rotation and process death:** keep the open track and the way back.
+- **Back to albums**, when a track no longer exists: returns to the list.
+- **Rotation and process death:** keep the open track, the way back and the position of the row.
 
 ## Components
 

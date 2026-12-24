@@ -7,15 +7,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
@@ -32,14 +34,12 @@ private val TrackSize = 96.dp
 /** The row scrolls to the edges of the screen, so it applies [contentPadding] itself. */
 @Composable
 internal fun OtherTracks(
-    openId: Int,
     tracks: List<Album>,
+    state: LazyListState,
     onTrackClick: (Album) -> Unit,
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    // After the last track there is no next one, so the row starts at the first.
-    val nextTrack = tracks.indexOfFirst { it.id > openId }.coerceAtLeast(0)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = stringResource(R.string.detail_other_tracks),
@@ -49,7 +49,7 @@ internal fun OtherTracks(
             style = SparkTheme.typography.headline2,
         )
         LazyRow(
-            state = rememberLazyListState(initialFirstVisibleItemIndex = nextTrack),
+            state = state,
             contentPadding = contentPadding,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -64,7 +64,9 @@ internal fun OtherTracks(
 private fun Track(track: Album, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
-        modifier = Modifier.size(TrackSize),
+        modifier = Modifier
+            .size(TrackSize)
+            .semantics { role = Role.Button },
         shape = SparkTheme.shapes.medium,
         color = SparkTheme.colors.neutralContainer,
     ) {

@@ -33,7 +33,8 @@ class AlbumDetailViewModel @Inject constructor(
             if (album == null) flowOf(AlbumDetailUiState.NotFound) else observeContent(album)
         }.stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            // Keeps following the database behind another track, so this one never returns with an old heart.
+            started = SharingStarted.Lazily,
             initialValue = AlbumDetailUiState.Loading,
         )
 
@@ -50,9 +51,5 @@ class AlbumDetailViewModel @Inject constructor(
             isFavorite = id in favoriteIds,
             otherTracks = tracks.filter { it.id != id },
         )
-    }
-
-    private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5_000L
     }
 }

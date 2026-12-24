@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -77,6 +79,19 @@ class AlbumDetailViewModelTest {
 
         repository.saved.value = listOf(album(2), album(3, title = "new"))
         assertEquals(listOf(album(3, title = "new")), viewModel.otherTracks())
+    }
+
+    @Test
+    fun `a favourite changed during a long visit to another track is already up to date on return`() = runTest {
+        val viewModel = AlbumDetailViewModel(SavedStateHandle(mapOf("id" to 2)), repository, favorites)
+        val screen = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        screen.cancel()
+        advanceTimeBy(60_000)
+
+        favorites.ids.value = setOf(2)
+        runCurrent()
+
+        assertEquals(AlbumDetailUiState.Content(album(2), isFavorite = true), viewModel.uiState.value)
     }
 
     private fun AlbumDetailViewModel.otherTracks() = (uiState.value as AlbumDetailUiState.Content).otherTracks

@@ -21,6 +21,10 @@ internal fun AppNavHost(onAlbumOpened: (Album) -> Unit, modifier: Modifier = Mod
 
     NavHost(navController = navController, startDestination = AlbumsDestination, modifier = modifier) {
         albumsScreen(onAlbumClick = openAlbum)
-        albumDetailScreen(onBack = navController::popBackStack, onTrackClick = openAlbum)
+        albumDetailScreen(
+            onBack = navController::popBackStack,
+            onBackToAlbums = { navController.popBackStack<AlbumsDestination>(inclusive = false) },
+            onTrackClick = openAlbum,
+        )
     }
 }
