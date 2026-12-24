@@ -29,10 +29,11 @@ class AlbumsViewModel @Inject constructor(
             repository.observeAlbums(),
             favoriteRepository.observeFavoriteIds(),
             savedStateHandle.getStateFlow(ONLY_FAVORITES, false),
+            savedStateHandle.getStateFlow(QUERY, ""),
             refreshState,
-        ) { albums, favoriteIds, onlyFavorites, refresh ->
+        ) { albums, favoriteIds, onlyFavorites, query, refresh ->
             AlbumsUiState(
-                content = contentOf(albums, favoriteIds, onlyFavorites, refresh),
+                content = contentOf(albums, favoriteIds, onlyFavorites, query, refresh),
                 isRefreshing = refresh.isRunning,
             )
         }.stateIn(
@@ -65,19 +66,26 @@ class AlbumsViewModel @Inject constructor(
         savedStateHandle[ONLY_FAVORITES] = onlyFavorites
     }
 
+    /** Kept in the saved state, so the search survives process death. */
+    fun setQuery(query: String) {
+        savedStateHandle[QUERY] = query
+    }
+
     private fun contentOf(
         albums: List<Album>,
         favoriteIds: Set<Int>,
         onlyFavorites: Boolean,
+        query: String,
         refresh: RefreshState,
     ): AlbumsContent {
         val failed = refresh.lastResult?.isFailure == true
         return when {
             albums.isNotEmpty() -> AlbumsContent.Albums(
-                albums = if (onlyFavorites) albums.filter { it.id in favoriteIds } else albums,
+                albums = (if (onlyFavorites) albums.filter { it.id in favoriteIds } else albums).search(query),
                 updateFailed = failed,
                 favoriteIds = favoriteIds,
                 onlyFavorites = onlyFavorites,
+                query = query,
             )
             refresh.isRunning -> AlbumsContent.Loading
             failed -> AlbumsContent.Error
@@ -87,6 +95,13 @@ class AlbumsViewModel @Inject constructor(
         }
     }
 
+    /** The albums whose title contains every word of [query], in any order. */
+    private fun List<Album>.search(query: String): List<Album> {
+        if (query.isBlank()) return this
+        val words = query.trim().split(whitespace)
+        return filter { album -> words.all { album.title.contains(it, ignoreCase = true) } }
+    }
+
     private data class RefreshState(
         val isRunning: Boolean = false,
         val lastResult: Result<Int>? = null,
@@ -94,5 +109,7 @@ class AlbumsViewModel @Inject constructor(
 
     private companion object {
         const val ONLY_FAVORITES = "onlyFavorites"
+        const val QUERY = "query"
+        val whitespace = Regex("\\s+")
     }
 }

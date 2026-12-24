@@ -176,6 +176,48 @@ class AlbumsViewModelTest {
     }
 
     @Test
+    fun `a search finds the titles that contain every word, in any order and case`() = runTest {
+        val titles = listOf("qui est esse", "est quidem", "esse", "QUI non EST")
+        repository.saved.value = titles.mapIndexed { index, title -> albums.first().copy(id = index, title = title) }
+        val viewModel = observedViewModel()
+
+        viewModel.setQuery("  est   Qui ")
+        assertEquals(listOf("qui est esse", "est quidem", "QUI non EST"), viewModel.shownTitles())
+        assertEquals("  est   Qui ", viewModel.shownAlbums().query)
+
+        viewModel.setQuery("missing")
+        assertEquals(emptyList<String>(), viewModel.shownTitles())
+
+        viewModel.setQuery(" \t ")
+        assertEquals(titles, viewModel.shownTitles())
+    }
+
+    @Test
+    fun `a search looks only at favourites when the filter is on`() = runTest {
+        val second = albums.first().copy(id = 2)
+        val third = albums.first().copy(id = 3, title = "a b")
+        repository.saved.value = albums + second + third
+        favorites.ids.value = setOf(2, 3)
+        val viewModel = observedViewModel()
+
+        viewModel.setQuery("t")
+        viewModel.setOnlyFavorites(true)
+
+        assertEquals(listOf(second), viewModel.shownAlbums().albums)
+    }
+
+    @Test
+    fun `the search is restored after process death`() = runTest {
+        repository.saved.value = albums
+        observedViewModel().setQuery("missing")
+
+        val restored = observedViewModel()
+
+        assertEquals("missing", restored.shownAlbums().query)
+        assertEquals(emptyList<Album>(), restored.shownAlbums().albums)
+    }
+
+    @Test
     fun `a favourite changed during a long visit to the details is already up to date on return`() = runTest {
         repository.saved.value = albums
         val viewModel = AlbumsViewModel(repository, favorites, savedState)
@@ -190,6 +232,8 @@ class AlbumsViewModelTest {
     }
 
     private fun AlbumsViewModel.shownAlbums() = uiState.value.content as AlbumsContent.Albums
+
+    private fun AlbumsViewModel.shownTitles() = shownAlbums().albums.map(Album::title)
 
     private fun loaded(updateFailed: Boolean) = AlbumsUiState(AlbumsContent.Albums(albums, updateFailed))
 

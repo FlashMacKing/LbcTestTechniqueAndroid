@@ -18,11 +18,12 @@ sealed interface AlbumsContent {
     /** The load succeeded with no albums. */
     data object Empty : AlbumsContent
 
-    /** [albums] is only empty when [onlyFavorites] is on and there are no favourites. */
+    /** [albums] is empty when no title matches [query], or when [onlyFavorites] is on and there are no favourites. */
     data class Albums(
         val albums: List<Album>,
         val updateFailed: Boolean,
         val favoriteIds: Set<Int> = emptySet(),
         val onlyFavorites: Boolean = false,
+        val query: String = "",
     ) : AlbumsContent
 }
