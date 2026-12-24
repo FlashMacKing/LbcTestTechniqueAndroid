@@ -33,7 +33,7 @@ Write the real reason. If you do not know why something was chosen, ask the user
 
 ## Other documents
 
-- **`README.md`:** what the app does today, how to run it, modules, main choices, status.
+- **`README.md`:** what the app does today, how to run it, modules, main choices, status. `README.fr.md` is its French version: change both together.
 - **`docs/architecture.md`:** module and data-flow diagrams in Mermaid, patterns, libraries, links to the decision records.
 - **`docs/roadmap.md`:** next steps in order, each with its value, rough size and risk.
 

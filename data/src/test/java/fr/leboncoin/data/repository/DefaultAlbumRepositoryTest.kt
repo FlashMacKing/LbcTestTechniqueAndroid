@@ -5,6 +5,7 @@ import fr.leboncoin.data.local.FeedVersionEntity
 import fr.leboncoin.data.local.TrackDao
 import fr.leboncoin.data.local.TrackEntity
 import fr.leboncoin.data.remote.api.AlbumApiService
+import fr.leboncoin.data.remote.model.FeedDto
 import fr.leboncoin.data.remote.model.TrackDto
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.model.Track
@@ -152,6 +153,21 @@ class DefaultAlbumRepositoryTest {
     }
 
     @Test
+    fun `a broken or repeated track is left out, and the others are saved`() = runTest {
+        val repository = repositoryAnswering { ok(listOf(dto(7), dto(7), dto(9)), etag = "etag", brokenCount = 1) }
+
+        assertEquals(Result.success(2), repository.refreshAlbums())
+        assertEquals(listOf(track(7), track(9)), repository.observeTracks().first())
+    }
+
+    @Test
+    fun `a feed with only broken tracks is a failure, even when nothing is saved`() = runTest {
+        val repository = repositoryAnswering { ok(emptyList(), etag = "etag", brokenCount = 1) }
+
+        assertEquals(true, repository.refreshAlbums().isFailure)
+    }
+
+    @Test
     fun `an empty feed is a success when nothing is saved`() = runTest {
         val repository = repositoryAnswering { ok(emptyList(), etag = "empty") }
 
@@ -160,9 +176,9 @@ class DefaultAlbumRepositoryTest {
 
     private fun repository(feed: () -> List<TrackDto>) = repositoryAnswering { ok(feed(), etag = "etag") }
 
-    private fun repositoryAnswering(respond: () -> Response<List<TrackDto>>) = DefaultAlbumRepository(
+    private fun repositoryAnswering(respond: () -> Response<FeedDto>) = DefaultAlbumRepository(
         albumApiService = object : AlbumApiService {
-            override suspend fun getTracks(etag: String?): Response<List<TrackDto>> {
+            override suspend fun getTracks(etag: String?): Response<FeedDto> {
                 sentEtags += etag
                 return respond()
             }
@@ -170,10 +186,10 @@ class DefaultAlbumRepositoryTest {
         trackDao = dao,
     )
 
-    private fun ok(tracks: List<TrackDto>, etag: String?): Response<List<TrackDto>> =
-        Response.success(tracks, if (etag == null) headersOf() else headersOf("ETag", etag))
+    private fun ok(tracks: List<TrackDto>, etag: String?, brokenCount: Int = 0): Response<FeedDto> =
+        Response.success(FeedDto(tracks, brokenCount), if (etag == null) headersOf() else headersOf("ETag", etag))
 
-    private fun notModified(): Response<List<TrackDto>> = Response.error(
+    private fun notModified(): Response<FeedDto> = Response.error(
         "".toResponseBody(),
         okhttp3.Response.Builder()
             .request(Request.Builder().url("https://example.com").build())
@@ -206,8 +222,8 @@ class DefaultAlbumRepositoryTest {
             saved.groupBy { it.albumId }.map { (id, tracks) -> AlbumRow(id, tracks.size, tracks.first().thumbnailUrl) }
         }
 
-        override suspend fun insertAll(albums: List<TrackEntity>) {
-            this.albums.value += albums
+        override suspend fun insertAll(tracks: List<TrackEntity>) {
+            albums.value += tracks
         }
 
         override suspend fun deleteAll() {

@@ -4,7 +4,7 @@ Four versions, each built around what the user can newly do. The technical work 
 
 ```mermaid
 graph LR
-    now(["Today<br/>1.0"]) --> v1["1.1 For everyone<br/>French, accessible, reliable"]
+    now(["Today<br/>1.0"]) --> v1["1.1 For everyone<br/>French, older phones, crash reports"]
     v1 --> v2["1.2 My favourites<br/>sort, search, share"]
     v2 --> v3["1.3 Discover<br/>new albums, swipe"]
     v3 --> v4["2.0 Everywhere<br/>account, all devices"]
@@ -19,9 +19,8 @@ graph LR
 | Feature | What the user gets | Technical work it needs | Size |
 |---|---|---|---|
 | **French** | The app in the language of the phone | A second set of texts, checked with large text because French is longer | Small |
-| **TalkBack** | People who cannot see the screen can use every feature | A full test with TalkBack, then fixes | Medium |
 | **Older phones** | The app works on Android 7 as promised | Tests on API 24. So far, the app was used on a real phone and on an emulator with Android 14 | Medium |
-| **Updates that do not get stuck** | One broken track no longer blocks all new albums | Skip and count the broken ones. Crash reports, so that the team learns about problems | Medium |
+| **Problems fixed sooner** | A crash is corrected before most people meet it | A crash report service, with the consent of the user. It also counts the broken tracks that an update leaves out | Small |
 
 **Why first:** the next features are worth little to someone who cannot read the app or whose app fails.
 

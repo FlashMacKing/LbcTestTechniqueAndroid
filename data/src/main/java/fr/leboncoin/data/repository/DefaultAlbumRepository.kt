@@ -59,9 +59,14 @@ internal class DefaultAlbumRepository @Inject constructor(
                 // The saved tracks are the current ones, so nothing is written.
                 Result.success(trackDao.count())
             } else {
-                val tracks = response.requireBody().map { it.toEntity() }
+                val feed = response.requireBody()
+                val tracks = feed.tracks.map { it.toEntity() }.distinctBy { it.id }
+                val leftOut = feed.brokenCount + feed.tracks.size - tracks.size
+                if (leftOut > 0) Log.w(TAG, "Left out $leftOut broken or repeated tracks")
                 // More likely a mistake of the server than the end of all albums.
-                if (tracks.isEmpty() && trackDao.count() > 0) throw IOException("The feed is empty")
+                if (tracks.isEmpty() && (leftOut > 0 || trackDao.count() > 0)) {
+                    throw IOException("The feed has no usable track")
+                }
                 trackDao.replaceAll(tracks, etag = response.headers()["ETag"])
                 Result.success(tracks.size)
             }

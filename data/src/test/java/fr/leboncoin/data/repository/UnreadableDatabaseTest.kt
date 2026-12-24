@@ -13,8 +13,9 @@ import fr.leboncoin.data.local.TrackDao
 import fr.leboncoin.data.local.TrackEntity
 import fr.leboncoin.data.local.retryWhileUnreadable
 import fr.leboncoin.data.remote.api.AlbumApiService
-import fr.leboncoin.data.remote.model.TrackDto
+import fr.leboncoin.data.remote.model.FeedDto
 import fr.leboncoin.domain.model.Album
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
@@ -44,7 +45,7 @@ class UnreadableDatabaseTest {
     private val track = TrackEntity(id = 7, albumId = 1, title = "title", imageUrl = "large", thumbnailUrl = "small")
 
     private val api = object : AlbumApiService {
-        override suspend fun getTracks(etag: String?) = Response.success(emptyList<TrackDto>())
+        override suspend fun getTracks(etag: String?) = Response.success(FeedDto(emptyList()))
     }
     private val albums = DefaultAlbumRepository(api, database.trackDao())
 
@@ -110,6 +111,7 @@ class UnreadableDatabaseTest {
         assertEquals(listOf("read 1", "read 2"), source.retryWhileUnreadable { emit("nothing") }.toList())
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     @Test
     fun `waits longer after each failure, up to 16 seconds`() = runTest {
         val attempts = mutableListOf<Long>()

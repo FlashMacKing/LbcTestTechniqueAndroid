@@ -28,4 +28,4 @@ The app must show its data offline, including after a restart. The feed has 5,00
 
 ## Update, 2026-12-24
 
-The [redesign](../design/redesign.md) calls an item of the feed a track. `observeAlbums()` now returns the 100 albums, grouped by a query, and `observeTracks()` returns the 5,000 tracks. The table is still called `albums`.
+The [design](../design.md) calls an item of the feed a track. `observeAlbums()` now returns the 100 albums, grouped by a query, and `observeTracks()` returns the 5,000 tracks. The table is still called `albums`.

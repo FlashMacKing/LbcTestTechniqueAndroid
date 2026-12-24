@@ -9,8 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.unit.dp
 import com.adevinta.spark.icons.LikeOutline
 import com.adevinta.spark.icons.SparkIcons
@@ -54,7 +56,10 @@ internal fun FavoritesTabContent(
         val description = stringResource(R.string.albums_favorites_loading)
         TrackGrid(
             contentPadding = gridPadding,
-            modifier = gridModifier.clearAndSetSemantics { contentDescription = description },
+            modifier = gridModifier.clearAndSetSemantics {
+                contentDescription = description
+                liveRegion = LiveRegionMode.Polite
+            },
             userScrollEnabled = false,
         ) {
             items(PLACEHOLDER_COUNT) { TrackRowPlaceholder() }
