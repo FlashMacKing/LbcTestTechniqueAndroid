@@ -22,7 +22,7 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 
 | Albums | Search | Only favourites | Details | Update failed | Nothing saved |
 |---|---|---|---|---|---|
-| <img src="docs/screenshots/search/list.png" width="150" alt="List of albums with hearts and a search field"> | <img src="docs/screenshots/search/results.png" width="150" alt="Albums whose title contains both typed words"> | <img src="docs/screenshots/favorites/filter.png" width="150" alt="List filtered to the favourites"> | <img src="docs/screenshots/favorites/detail.png" width="150" alt="Large image, title and numbers of one album, with a filled heart"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="150" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="150" alt="Error message with a Try again button"> |
+| <img src="docs/screenshots/search/list.png" width="150" alt="List of albums with hearts and a search field"> | <img src="docs/screenshots/search/results.png" width="150" alt="Albums whose title contains both typed words"> | <img src="docs/screenshots/favorites/filter.png" width="150" alt="List filtered to the favourites"> | <img src="docs/screenshots/album-tracks/detail.png" width="150" alt="Large image, title and numbers of one album, with a row of its other tracks"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="150" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="150" alt="Error message with a Try again button"> |
 
 ## Run it
 
