@@ -1,5 +1,7 @@
 # Albums
 
+**English** | [Français](README.fr.md)
+
 [![CI](https://github.com/FlashMacKing/LbcTestTechniqueAndroid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FlashMacKing/LbcTestTechniqueAndroid/actions/workflows/ci.yml)
 
 A native Android app to browse 100 albums and their 5,000 tracks, search them and keep favourites, **online or offline**. It is my solution to the [leboncoin Android technical test](docs/ASSIGNMENT.md).
