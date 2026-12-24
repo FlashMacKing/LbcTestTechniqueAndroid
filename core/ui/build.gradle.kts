@@ -36,4 +36,5 @@ dependencies {
     implementation(libs.androidx.foundation)
     implementation(platform(libs.spark.bom))
     implementation(libs.spark)
+    implementation(libs.coil.compose)
 }
