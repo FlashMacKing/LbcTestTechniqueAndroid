@@ -3,7 +3,6 @@ package fr.leboncoin.feature.albums
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
@@ -32,15 +31,12 @@ private const val MAX_QUERY_LENGTH = 200
 @OptIn(ExperimentalSparkApi::class)
 @Composable
 internal fun SearchField(state: TextFieldState, modifier: Modifier = Modifier) {
-    val label = stringResource(R.string.albums_search)
     val keyboard = LocalSoftwareKeyboardController.current
     TextField(
         state = state,
-        modifier = modifier
-            .heightIn(min = 48.dp)
-            // The placeholder disappears with the first letter, so it cannot be the label.
-            .semantics { contentDescription = label },
-        placeholder = label,
+        modifier = modifier,
+        // Not a placeholder: Spark shows one only while the field has the focus.
+        label = stringResource(R.string.albums_search),
         leadingContent = { TextFieldIcon(icon = SparkIcons.SearchOutline, contentDescription = null) },
         trailingContent = if (state.text.isEmpty()) null else {
             {

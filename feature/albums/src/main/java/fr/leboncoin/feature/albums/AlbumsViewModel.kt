@@ -7,10 +7,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.repository.AlbumRepository
 import fr.leboncoin.domain.repository.FavoriteRepository
+import fr.leboncoin.feature.albums.di.FilterDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -20,6 +23,7 @@ class AlbumsViewModel @Inject constructor(
     private val repository: AlbumRepository,
     private val favoriteRepository: FavoriteRepository,
     private val savedStateHandle: SavedStateHandle,
+    @FilterDispatcher filterDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
     private val refreshState = MutableStateFlow(RefreshState())
@@ -36,13 +40,16 @@ class AlbumsViewModel @Inject constructor(
                 content = contentOf(albums, favoriteIds, onlyFavorites, query, refresh),
                 isRefreshing = refresh.isRunning,
             )
-        }.stateIn(
-            scope = viewModelScope,
-            // Keeps following the database behind the details, so the list never returns with an old heart.
-            started = SharingStarted.Lazily,
-            // Shown until the database answers. A refresh is already running by then.
-            initialValue = AlbumsUiState(AlbumsContent.Loading, isRefreshing = true),
-        )
+        }
+            // Searching thousands of titles for each letter would slow down typing on the main thread.
+            .flowOn(filterDispatcher)
+            .stateIn(
+                scope = viewModelScope,
+                // Keeps following the database behind the details, so the list never returns with an old heart.
+                started = SharingStarted.Lazily,
+                // Shown until the database answers. A refresh is already running by then.
+                initialValue = AlbumsUiState(AlbumsContent.Loading, isRefreshing = true),
+            )
 
     init {
         refresh()

@@ -1,15 +1,19 @@
 package fr.leboncoin.androidrecruitmenttestapp
 
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -19,6 +23,10 @@ import dagger.hilt.android.testing.UninstallModules
 import fr.leboncoin.data.di.RepositoryModule
 import fr.leboncoin.domain.repository.AlbumRepository
 import fr.leboncoin.domain.repository.FavoriteRepository
+import fr.leboncoin.feature.albums.di.DispatcherModule
+import fr.leboncoin.feature.albums.di.FilterDispatcher
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -26,7 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @HiltAndroidTest
-@UninstallModules(RepositoryModule::class)
+@UninstallModules(RepositoryModule::class, DispatcherModule::class)
 @Config(application = HiltTestApplication::class)
 @RunWith(AndroidJUnit4::class)
 class AppNavigationTest {
@@ -44,6 +52,11 @@ class AppNavigationTest {
 
     @BindValue
     val favorites: FavoriteRepository = FakeFavoriteRepository()
+
+    /** Compose waits for the main thread only, so the list is filtered there. */
+    @BindValue
+    @FilterDispatcher
+    val filterDispatcher: CoroutineDispatcher = Dispatchers.Main
 
     @Test
     fun `a favourite added in the details appears in the filtered list`() {
@@ -82,6 +95,33 @@ class AppNavigationTest {
 
         composeRule.onNodeWithText("title 2").assertIsDisplayed()
         composeRule.onNodeWithText("title 1").assertDoesNotExist()
+    }
+
+    @Test
+    fun `back from the details keeps the search and the position in its results`() {
+        composeRule.onNode(hasSetTextAction()).performTextInput("title 1")
+        // Finds 1, 10 to 19, 21, 31 and 41.
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(10)
+        composeRule.onNodeWithText("title 19").performClick()
+        composeRule.onNodeWithText("Details").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        composeRule.onNode(hasSetTextAction()).assert(hasText("title 1"))
+        composeRule.onNodeWithText("title 19").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the search stays when the activity is recreated, and clearing it returns to the old position`() {
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
+        composeRule.onNode(hasSetTextAction()).performTextInput("title 2")
+
+        composeRule.activityRule.scenario.recreate()
+
+        composeRule.onNode(hasSetTextAction()).assert(hasText("title 2"))
+        composeRule.onNodeWithContentDescription("14 albums").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Clear search").performClick()
+        composeRule.onNodeWithText("title 31").assertIsDisplayed()
     }
 
     @Test
