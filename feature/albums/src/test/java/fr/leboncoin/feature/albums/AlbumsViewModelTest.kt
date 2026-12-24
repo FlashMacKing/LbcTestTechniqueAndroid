@@ -135,6 +135,17 @@ class AlbumsViewModelTest {
     }
 
     @Test
+    fun `a failed check counts too, because the screen offers Retry`() = runTest(mainDispatcher) {
+        val viewModel = observedViewModel()
+        repository.fail()
+
+        timeSource += 59.minutes
+        viewModel.refreshIfOld()
+
+        assertEquals(1, repository.refreshCount)
+    }
+
+    @Test
     fun `a return does not start a second update while one is running`() = runTest(mainDispatcher) {
         val viewModel = observedViewModel()
 

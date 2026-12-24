@@ -3,7 +3,7 @@ package fr.leboncoin.feature.albums
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.model.Track
 
-/** [isRefreshing] is true only for an update the user asked for. The one at start is silent. */
+/** [isRefreshing] is true only for an update the user asked for. Those at start and on return are silent. */
 data class AlbumsUiState(
     val content: AlbumsContent = AlbumsContent.Loading,
     val isRefreshing: Boolean = false,

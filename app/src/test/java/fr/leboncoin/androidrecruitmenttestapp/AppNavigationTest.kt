@@ -75,9 +75,10 @@ class AppNavigationTest {
         assertEquals(2, fakeRepository.refreshCount)
     }
 
+    /** The phone sleeps meanwhile, which stops most clocks. */
     private fun leaveAppFor(duration: Duration) {
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
-        ShadowSystemClock.advanceBy(duration)
+        ShadowSystemClock.simulateDeepSleep(duration)
         composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         composeRule.waitForIdle()
     }
