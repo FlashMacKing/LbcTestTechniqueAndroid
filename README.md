@@ -397,7 +397,7 @@ In my own first versions, found by the final check:
 ## More documents
 
 - [Architecture, patterns and libraries](docs/architecture.md)
-- [Roadmap](docs/roadmap.md): what comes next, in which order, and what is left out on purpose
+- [Roadmap](docs/roadmap.md): the next four versions, built around features, and what is left out on purpose
 - [Decision records](docs/adr): Room, no pagination, one activity, favourites and `ETag`
 - [Design specifications](docs/design), one for each feature
 - [All screenshots](docs/screenshots)

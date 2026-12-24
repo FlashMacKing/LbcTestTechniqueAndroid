@@ -1,67 +1,81 @@
 # Roadmap
 
-What I would do next, in which order, and why. Nothing on this page is built yet. What the app does today is in the [README](../README.md).
+Four versions, each built around what the user can newly do. The technical work is attached to the feature that needs it, so nothing is improved "just in case". Nothing on this page is built yet: the [README](../README.md) describes the app of today.
 
-## How the order was chosen
+```mermaid
+graph LR
+    now(["Today<br/>1.0"]) --> v1["1.1 For everyone<br/>French, accessible, reliable"]
+    v1 --> v2["1.2 My favourites<br/>sort, search, share"]
+    v2 --> v3["1.3 Discover<br/>new albums, swipe"]
+    v3 --> v4["2.0 Everywhere<br/>account, all devices"]
+```
 
-1. **See problems before adding features.** A crash that nobody reports is a crash that nobody fixes.
-2. **Protect what works.** Updates are easier when they are small and regular.
-3. **Then add value for users,** starting with what helps the most people for the least work.
-4. **Build for scale only when a number asks for it.** Each idea of that kind has a signal below.
+**Size:** small is up to a day, medium is a few days, large is more than a week. These are first estimates.
 
-Sizes: **small** is up to a day, **medium** is a few days, **large** is more than a week. These are estimates to refine when the work starts.
+## 1.1 For everyone
 
-## 1. Before real users
+*"I can use the app in my language, on my phone, and it does not fail me."*
 
-| Step | Value | Size | Risk |
+| Feature | What the user gets | Technical work it needs | Size |
 |---|---|---|---|
-| **Crash and freeze reports** | The team learns about a problem from data, not from a bad review | Small | A new service receives data, so its privacy settings and the consent of users come first |
-| **Test on Android 7, on a real phone and with TalkBack** | The app supports API 24, but was only used on an emulator with Android 14 | Medium | It can reveal problems that change the rest of this plan |
-| **Accept a feed with one broken track** | Today, one track without a title makes the whole update fail | Small | Skipped tracks must be counted and reported, or a broken feed would stay unnoticed |
-| **Real analytics** | Shows if people search, keep favourites or leave. Today, events only go to the log | Small | Same privacy questions as crash reports |
+| **French** | The app in the language of the phone | A second set of texts, checked with large text because French is longer | Small |
+| **TalkBack** | People who cannot see the screen can use every feature | A full test with TalkBack, then fixes | Medium |
+| **Older and real phones** | The app works on Android 7 as promised | Tests on API 24 and on a real phone. So far, only an emulator with Android 14 | Medium |
+| **Updates that do not get stuck** | One broken track no longer blocks all new albums | Skip and count the broken ones. Crash reports, so that the team learns about problems | Medium |
 
-**Done when** a test crash appears in the reports, and the main path passes on the oldest supported version.
+**Why first:** the next features are worth little to someone who cannot read the app or whose app fails.
 
-## 2. Keep it healthy
+## 1.2 My favourites
 
-| Step | Value | Size | Risk |
+*"I find what I saved, and I show it to a friend."*
+
+| Feature | What the user gets | Technical work it needs | Size |
 |---|---|---|---|
-| **Update the build tools and libraries** | Security fixes, and support for the next Android versions. Spark and the Android Gradle plugin are at least one major version behind | Medium | Major versions change behaviour. One pull request for each, with new screenshots after Spark |
-| **Automatic update requests** | Small updates each week instead of a large one each year | Small | Noise, so patch versions are grouped |
-| **Measure speed on a real phone** | Start time and scrolling get a number and a limit. Then a baseline profile can be judged by its effect | Medium | Results vary between runs, so limits need a margin |
-| **A few tests on an emulator in CI** | Finds what JVM tests cannot see, on the minified app | Medium | Slow and sometimes unstable, so only the main path |
+| **Sort by last added** | The track saved yesterday is at the top. Today, the order is the track number | A date on each favourite, with a database migration | Small |
+| **Search in favourites** | Finds one track in a long list | Reuse the search of the Albums tab | Small |
+| **Share a track** | Sends the title and the image to any app | The share sheet of Android, with no new permission | Small |
+| **Favourite albums** | Saves a whole album with one tap | A table for albums, and a way to show both kinds in one tab. Needs a design first | Medium |
 
-**Done when** each library is on a supported version, and the start time is known for a mid-range phone.
+**How to know it works:** more people return to the Favourites tab. This needs real analytics, with the consent of the user, in place of the log of today.
 
-## 3. For users
+## 1.3 Discover
 
-| Step | Value | Size | Risk |
+*"I open the app and see at once what is new."*
+
+| Feature | What the user gets | Technical work it needs | Size |
 |---|---|---|---|
-| **French** | The likely users are French, and the app is only in English | Small | Longer words, to check with large text |
-| **Search and sort in favourites** | Useful once someone has more than a screen of favourites | Small | More controls on a simple screen |
-| **Share a track** | People can send what they like | Small for text, medium for a link that opens the app | Links let other apps open a screen, so the address must be checked |
-| **Animation from a cover to its album** | Shows where the user is going | Small | Must respect the setting that reduces animations |
-| **Favourites on all devices** | Today, a backup restores them on a new phone, but two phones do not share them | Large | Needs accounts, a server, and rules for conflicts |
+| **"New" badge** | New albums stand out after an update | The feed has no dates, so each update compares the album numbers with the saved ones | Medium |
+| **Swipe between tracks** | Goes through an album without going back to the list | A pager in the details, which reads one album | Medium |
+| **Cover animation** | The cover grows into the album, so the user knows where they are | Shared elements between screens, off when the phone reduces animations. Speed measured on a real phone first | Small |
 
-**Order inside this part:** to confirm with the analytics of part 1, not with my own taste.
+**Why here:** the badge is useful only if people come back, which 1.2 encourages.
 
-## 4. Only when a signal asks for it
+## 2.0 Everywhere
 
-These are known solutions to problems that the app does not have today.
+*"My favourites are on my phone and on my tablet."*
 
-| Idea | Why not now | Signal to start |
+| Feature | What the user gets | Technical work it needs | Size |
+|---|---|---|---|
+| **Favourites on all devices** | A heart on the phone appears on the tablet. Today, a backup restores them on a new phone only | An account, a server, and a rule when two devices disagree | Large |
+| **Tablet layout** | The album and its track side by side | Two panes on wide screens, with the same ViewModels | Medium |
+| **Links that open the app** | A shared track opens in the app | A website that we control, and a check of each address received | Medium |
+
+**Why last:** it needs a server, so it is the only version that the Android team cannot deliver alone.
+
+## With every version
+
+- **One update of the libraries,** each in its own pull request. Spark and the Android Gradle plugin are at least one major version behind.
+- **One look at the crash reports** before starting the next features.
+
+## Not planned, on purpose
+
+| Idea | Why not | What would change my mind |
 |---|---|---|
-| **Pagination** | No list needs it, because the first screen reads 100 albums ([decision](adr/0002-no-paging-yet.md)) | Slow lists on a real phone, or a server that sends pages |
-| **Download only the changes** | Needs a server that can list them. The `ETag` already avoids useless downloads ([decision](adr/0005-download-the-feed-only-when-it-changed.md)) | A feed that is much larger, or that changes many times a day |
-| **Text search in the database** | Searching 5,000 titles in memory follows each letter | Search that falls behind typing, or a much larger feed |
-| **Update in the background** | The app checks at start and on return, which is enough for a feed that rarely changes | Users who often open the app offline and find old albums |
-| **Bottom bar** | There are only two places to go, and tabs show both | A third main section |
-| **Use-case classes** | They would only forward calls to a repository | Two ViewModels that share real logic |
+| **Pagination** | The first screen reads 100 albums ([decision](adr/0002-no-paging-yet.md)) | Slow lists on a real phone, or a server that sends pages |
+| **Download only the changes** | Needs a server that lists them, and the `ETag` already avoids useless downloads ([decision](adr/0005-download-the-feed-only-when-it-changed.md)) | A much larger feed, or one that changes many times a day |
+| **Bottom bar** | Two tabs show the only two places to go | A third main section |
+| **Sort albums by artist or date** | The feed has neither | A richer feed |
 
 ## If I had one more week
 
-1. Crash reports, and the tests on Android 7 and on a real phone.
-2. The broken track and the French version.
-3. The library updates, one by one.
-
-This page is reviewed after each release: finished steps leave it, and the order follows what the reports and the analytics show.
+French, sharing, the broken track, and a test on a real phone. The first two are quick and visible, and the others make sure that the app can be trusted.
