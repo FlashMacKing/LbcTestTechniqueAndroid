@@ -2,32 +2,34 @@
 
 [![CI](https://github.com/FlashMacKing/LbcTestTechniqueAndroid/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/FlashMacKing/LbcTestTechniqueAndroid/actions/workflows/ci.yml)
 
-A native Android app that displays albums from a remote JSON feed. It is my solution to the leboncoin Android technical test. The original brief is in [docs/ASSIGNMENT.md](docs/ASSIGNMENT.md).
+A native Android app to browse 100 albums and their 5,000 tracks, search them and keep favourites, **online or offline**. It is my solution to the [leboncoin Android technical test](docs/ASSIGNMENT.md).
 
-## Status
+| Albums | One album | Track details | Search |
+|---|---|---|---|
+| <img src="docs/screenshots/redesign/albums.png" width="200" alt="Grid of album covers under two tabs and a search field"> | <img src="docs/screenshots/redesign/album.png" width="200" alt="The tracks of one album, each with a heart"> | <img src="docs/screenshots/redesign/details.png" width="200" alt="Large image, title and numbers of one track, with other tracks of its album"> | <img src="docs/screenshots/redesign/search.png" width="200" alt="Tracks whose title contains both typed words"> |
 
-| Feature | State |
-|---|---|
-| Grid of 100 albums, and a page with the 50 tracks of each | Done |
-| Track details, with the other tracks of the album | Done |
-| Favourites in their own tab, with Undo after a removal | Done |
-| Search in all track titles | Done |
-| Everything above offline and after a restart | Done |
-| Pull to refresh, without a refresh button | Done |
-| Feed downloaded only when it changed | Done |
-| Loading, error, empty and update-failed states | Done |
-| Screen, search and position kept on rotation and after Android closes the app | Done |
-| Layouts for phones, landscape and tablets | Done |
-| Multi-module structure with Hilt | Done |
-| Continuous integration and coverage check | Done |
+**In short**
 
-The feed is one list of 5,000 items. Each has an `albumId`, and they form 100 albums of 50, so the app calls an item a track.
+- **Kotlin, Jetpack Compose and Spark**, the design system of leboncoin
+- **Seven modules**, with Clean Architecture layers and MVVM
+- **Offline first:** Room feeds the screens, and the network only refreshes it
+- **153 tests** that need no device, and at least 85% coverage of logic, checked on each pull request
+- **A pipeline of AI skills and agents**, where a person approves each design, plan and merge
 
-| Albums | One album | Track details | Search | Undo | Offline |
-|---|---|---|---|---|---|
-| <img src="docs/screenshots/redesign/albums.png" width="150" alt="Grid of album covers under two tabs and a search field"> | <img src="docs/screenshots/redesign/album.png" width="150" alt="The tracks of one album, each with a heart"> | <img src="docs/screenshots/redesign/details.png" width="150" alt="Large image, title and numbers of one track, with other tracks of its album"> | <img src="docs/screenshots/redesign/search.png" width="150" alt="Tracks whose title contains both typed words"> | <img src="docs/screenshots/redesign/undo.png" width="150" alt="Empty favourites with a message that offers Undo"> | <img src="docs/screenshots/redesign/update-failed.png" width="150" alt="Saved albums with a notice that the update failed"> |
+## Contents
 
-More screens, including [landscape](docs/screenshots/redesign/landscape.png), [tablet](docs/screenshots/redesign/tablet.png) and [large text](docs/screenshots/redesign/large-text.png), are in [docs/screenshots/redesign](docs/screenshots/redesign).
+1. [Run it](#run-it)
+2. [User journey](#user-journey)
+3. [Architecture](#architecture)
+4. [Data](#data)
+5. [Images with Coil](#images-with-coil)
+6. [Dependency injection with Hilt](#dependency-injection-with-hilt)
+7. [Quality](#quality)
+8. [Release and production](#release-and-production)
+9. [Skills and agents pipeline](#skills-and-agents-pipeline)
+10. [Choices and their cost](#choices-and-their-cost)
+11. [Problems found and fixed](#problems-found-and-fixed)
+12. [More documents](#more-documents)
 
 ## Run it
 
@@ -46,82 +48,274 @@ Open the project in Android Studio and run `app`, or use the command line:
 git config core.hooksPath .githooks
 ```
 
+## User journey
+
+```mermaid
+graph LR
+    open(["Open the app"]) --> albums["Albums tab<br/>100 covers"]
+    albums -->|tap a cover| album["One album<br/>50 tracks"]
+    albums -->|type words| results["Search results"]
+    albums <-->|switch tab| favourites["Favourites tab"]
+    album -->|tap a track| details["Track details"]
+    results -->|tap a track| details
+    favourites -->|tap a track| details
+    details -->|tap another track| details
+    details -->|See all| album
+```
+
+| The user wants to | What the app does |
+|---|---|
+| **Look around** | Shows 100 covers, which are quicker to look through than 5,000 rows |
+| **Find a track** | Filters all titles at each letter, in any word order, even offline |
+| **Keep a track** | A heart on each track adds it to the Favourites tab |
+| **Correct a mistake** | Offers Undo after a track is removed from the Favourites tab |
+| **Get the latest albums** | Refreshes at start and with a pull. There is no refresh button |
+| **Use it without network** | Shows the saved albums, with a notice and Retry |
+| **Come back later** | Restores the screen, tab, search and position, even after Android closed the app |
+
+| Undo | Offline, albums saved | Offline, nothing saved | Large text |
+|---|---|---|---|
+| <img src="docs/screenshots/redesign/undo.png" width="200" alt="Empty favourites with a message that offers Undo"> | <img src="docs/screenshots/redesign/update-failed.png" width="200" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/redesign/nothing-saved.png" width="200" alt="Error message with a Try again button"> | <img src="docs/screenshots/redesign/large-text.png" width="200" alt="Search results at 200% text size"> |
+
+The grid has two, three or five columns, depending on the width of the window:
+
+| Landscape | Tablet |
+|---|---|
+| <img src="docs/screenshots/redesign/landscape.png" width="430" alt="Five columns of albums in landscape"> | <img src="docs/screenshots/redesign/tablet.png" width="200" alt="Three columns of albums on a tablet"> |
+
 ## Architecture
 
-The full summary of architecture, patterns and libraries is in [docs/architecture.md](docs/architecture.md).
-
-The app has seven modules. An arrow means "depends on".
+An arrow means "depends on". The compiler enforces these boundaries: a screen cannot call the network, even by mistake.
 
 ```mermaid
 graph TD
-    app[":app<br/>startup, activities, analytics"]
-    albums[":feature:albums<br/>albums, search and favourites"]
-    album[":feature:album<br/>the tracks of one album"]
-    detail[":feature:detail<br/>one track"]
-    ui[":core:ui<br/>shared composables"]
-    data[":data<br/>network, database and repository"]
-    domain[":domain<br/>models and contracts"]
+    app[":app<br/>startup, navigation, analytics"]
+    subgraph Presentation
+        albums[":feature:albums<br/>albums, search, favourites"]
+        album[":feature:album<br/>one album"]
+        detail[":feature:detail<br/>one track"]
+        ui[":core:ui<br/>shared composables"]
+    end
+    subgraph Domain
+        domain[":domain<br/>models and contracts, pure Kotlin"]
+    end
+    subgraph Data
+        data[":data<br/>network, database, repositories"]
+    end
 
-    app --> albums
-    app --> album
-    app --> detail
+    app --> albums & album & detail
     app --> data
     app --> domain
-    albums --> ui
-    album --> ui
-    detail --> ui
-    albums --> domain
-    album --> domain
-    detail --> domain
+    albums & album & detail --> ui
+    albums & album & detail --> domain
     data --> domain
 ```
 
-- **`:domain`** is pure Kotlin. It defines `Album`, `Track` and the repository contracts.
-- **`:data`** implements those contracts. Its network and database classes are `internal`, so no other module can use them.
-- **The three `:feature` modules** know only the contracts, not where albums come from. They do not know about each other.
-- **`:core:ui`** holds what several screens share: the track row, the heart button, the full-page message and the margins.
-- **`:app`** brings the modules together and handles navigation. Hilt provides the implementation at runtime.
-
-The app follows Clean Architecture layers, with MVVM inside the presentation layer:
-
-| Layer | Module | Contains |
-|---|---|---|
-| Presentation | `:feature:*`, `:core:ui` | Screen, ViewModel, UiState |
-| Domain | `:domain` | Models and repository contracts |
-| Data | `:data` | Repository implementation, `remote` (Retrofit), `local` (Room) and `di` (Hilt modules) |
-
-The database is the single source of truth. The screen only reads from it, and the network only refreshes it:
+Inside a feature, state goes down and events go up:
 
 ```mermaid
-sequenceDiagram
-    participant UI as AlbumsScreen
-    participant VM as AlbumsViewModel
-    participant Repo as DefaultAlbumRepository
-    participant DB as Room
-    participant API as AlbumApiService
-
-    VM->>Repo: observeAlbums()
-    Repo->>DB: observe saved albums
-    DB-->>VM: saved albums
-    VM-->>UI: AlbumsUiState
-    VM->>Repo: refreshAlbums()
-    Repo->>API: GET technical-test.json, with the saved ETag
-    alt Not changed (304)
-        Repo-->>VM: success, nothing is written
-    else Changed
-        API-->>Repo: tracks
-        Repo->>DB: replace all in one transaction
-        DB-->>VM: new albums
-        VM-->>UI: AlbumsUiState
-    else Failure
-        Repo-->>VM: failure, saved albums are kept
-        VM-->>UI: saved albums and a notice, or an error
-    end
+graph LR
+    db[("Room")] -->|Flow| repo["Repository"] -->|Flow| vm["ViewModel"] -->|"StateFlow of UiState"| screen["Screen"]
+    screen -->|"tap, search, refresh"| vm
+    vm -->|"save, refresh"| repo
+    repo --> db
 ```
 
-The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md), [no pagination](docs/adr/0002-no-paging-yet.md), [one activity with Navigation Compose](docs/adr/0003-one-activity-with-navigation-compose.md), [favourites in their own table](docs/adr/0004-favourites-in-their-own-table.md) and [downloading the feed only when it changed](docs/adr/0005-download-the-feed-only-when-it-changed.md).
+- **The ViewModel** survives rotation, so nothing is downloaded again.
+- **The route** gets the ViewModel. **The screen** takes plain values and callbacks, so previews and tests are simple.
+- **There are no use cases,** because they would only forward a call to a repository.
 
-## Main choices
+[docs/architecture.md](docs/architecture.md) sums up the architecture, patterns and libraries.
+
+## Data
+
+### Where it comes from
+
+The feed is one JSON file with 5,000 items. Each has an `albumId`, and they form 100 albums of 50, so the app calls an item a **track**. A track has three forms, and a change of the feed or of the database stays inside `:data`:
+
+```mermaid
+graph LR
+    feed["JSON feed"] -->|"Retrofit and<br/>Kotlin Serialization"| dto["TrackDto<br/>internal to :data"]
+    dto --> entity["TrackEntity<br/>internal to :data"]
+    entity --> track["Track<br/>:domain"]
+```
+
+### How it is saved with Room
+
+```mermaid
+erDiagram
+    albums {
+        int id PK
+        int albumId
+        string title
+        string imageUrl
+        string thumbnailUrl
+    }
+    favorites {
+        int id PK "id of a track"
+    }
+    feed_version {
+        int id PK "always 0"
+        string etag
+    }
+```
+
+- **`albums` holds the tracks.** It keeps the name it had in the first version, so saved data stays valid. The 100 albums come from a query that groups the tracks, so nothing is stored twice.
+- **`favorites` is separate, without a foreign key,** so an update that replaces every track cannot erase a favourite.
+- **`feed_version` holds the `ETag`** of the saved feed, in one row.
+- **Migrations are automatic and tested.** The [schemas](data/schemas) are in the repository.
+
+### How it is updated
+
+```mermaid
+graph TD
+    ask["Ask for the feed, with the saved ETag"] --> answer{"Answer"}
+    answer -->|"304, not changed"| same["Keep the albums<br/>Nothing is downloaded or written"]
+    answer -->|"200, new feed"| replace["Replace all tracks and the ETag<br/>in one transaction"]
+    answer -->|"Offline, error<br/>or empty feed"| keep["Keep the saved albums<br/>Show a notice and Retry"]
+```
+
+An error can be a server error or broken JSON. The transaction means that the user never sees half an update. An empty feed is accepted only when nothing is saved, because a mistake of the server is more likely than the end of all albums.
+
+If the database itself cannot be read, the app shows an error instead of crashing, and reads again until it works.
+
+## Images with Coil
+
+- **One image loader for the whole app,** created in [`PhotoApp`](app/src/main/java/fr/leboncoin/androidrecruitmenttestapp/PhotoApp.kt), so an image loaded on one screen is reused on the next.
+- **Two caches,** in memory and on disk. Images that were already seen can appear offline.
+- **Two sizes:** lists load the thumbnail, and only the details load the large image.
+- **A fixed place for each image,** with an icon until it arrives, so nothing moves under the finger.
+- **A `User-Agent` header** on each image request, which names the app to the image server.
+
+## Dependency injection with Hilt
+
+| Hilt module | Provides |
+|---|---|
+| [`NetworkModule`](data/src/main/java/fr/leboncoin/data/di/NetworkModule.kt) | JSON parser, OkHttp, Retrofit and the feed service |
+| [`DatabaseModule`](data/src/main/java/fr/leboncoin/data/di/DatabaseModule.kt) | The Room database and its two DAOs |
+| [`RepositoryModule`](data/src/main/java/fr/leboncoin/data/di/RepositoryModule.kt) | The real repository behind each contract of `:domain` |
+
+Each ViewModel asks for a contract and never sees the implementation. The database, the network client and the repositories exist once for the whole app. Singletons keep the application context only, so they cannot leak an activity. The navigation tests replace `RepositoryModule` with fakes and use the real activity.
+
+## Quality
+
+All 153 tests run on the JVM, without a device or network.
+
+| Part | How it is tested |
+|---|---|
+| Repositories and ViewModels | Small fakes, for each state, failure, retry and cancellation |
+| Database | A real Room database, with its migrations and a file that cannot be opened |
+| Screens | Real Compose code with Robolectric, including double taps and the layout of each width |
+| Navigation | The real activity, including when Android recreates it |
+| Network | The feed address, headers and parsing, with a canned answer |
+
+```mermaid
+graph LR
+    commit["Commit<br/>unit tests, local hook"] --> pr["Pull request"]
+    pr --> lint["Lint"]
+    pr --> test["Unit tests<br/>coverage of logic ≥ 85%"]
+    lint & test --> build["Build"]
+    build --> merge["Reviewed and merged by me"]
+```
+
+Coverage counts `:domain`, `:data` and the ViewModels. It leaves out Compose UI, Hilt wiring and generated code, where a percentage says little about quality.
+
+**Performance**
+
+- An unchanged feed costs one small request, with no download and no writing.
+- The first screen reads 100 albums. The 5,000 tracks are read only during a search, away from the main thread.
+- Lists build only what is visible, with stable keys.
+- A heart tap in an album or in the results reads the favourite ids again, not the tracks.
+
+## Release and production
+
+### Configuration
+
+| Setting | Value |
+|---|---|
+| Application id | `fr.leboncoin.androidrecruitmenttestapp` |
+| Version | `1.0`, code `1` |
+| Android versions | API 24 to 36 |
+| Build tools | Kotlin 2.2.10, Android Gradle plugin 8.10.1, JDK 17 |
+| Library versions | All in [`libs.versions.toml`](gradle/libs.versions.toml) |
+
+| | Debug | Release |
+|---|---|---|
+| Network logs | One line per request | None |
+| LeakCanary | Included | Left out |
+| Permissions | Internet, and those of LeakCanary | Internet only |
+
+### Production checklist
+
+This table is the whole release setup. **Next** means that it is not built yet.
+
+| Area | What production needs | State |
+|---|---|---|
+| **Stability** | No crash when offline, on a broken or empty feed, or with an unreadable database | Done |
+| **Data** | Migrations that keep the saved albums and favourites | Done |
+| **Privacy** | One permission, no tracking service, no secret in the repository | Done |
+| **Security** | HTTPS addresses for the feed and its images, and data from other apps is dropped at start | Done |
+| **Checks** | Lint, tests and coverage before each merge | Done |
+| **Signing** | A key kept outside the repository, read from the environment | Next |
+| **Size** | Minification with R8. A trial went from 16.4 MB to 3.7 MB | Next |
+| **Release in CI** | Build the release version on each pull request | Next |
+| **Crash reports** | A service that tells the team about crashes and slow screens | Next |
+| **Devices** | Tests on API 24, on a real phone and with TalkBack. So far, an emulator with Android 14 | Next |
+| **Identity** | A real app name, chosen backup rules, and a real analytics service instead of the log | Next |
+
+`./gradlew :app:assembleRelease` builds the release version today, without a signature. A copy signed with a test key handled 6,000 random events without a crash. That was before the last bug fixes.
+
+## Skills and agents pipeline
+
+I use Claude Code as an assistant, with a method written in the repository. [CLAUDE.md](CLAUDE.md) holds the project rules, and [`.claude/`](.claude) holds the skills and agents.
+
+```mermaid
+graph TD
+    subgraph decide["1. Decide"]
+        direction LR
+        design["design-screen"] --> ok1{"I approve<br/>the design"} --> plan["plan-feature"] --> ok2{"I approve<br/>the plan"}
+    end
+    subgraph create["2. Build"]
+        direction LR
+        slice["feature-slice<br/>new feature"] ~~~ fix["fix-bug<br/>failing test first"]
+    end
+    subgraph check["3. Check"]
+        direction LR
+        verify["verify-android<br/>build, tests, lint, coverage"] --> reviewer[["android-reviewer<br/>reads the code"]] --> tester[["device-tester<br/>uses the app"]]
+    end
+    subgraph deliver["4. Deliver"]
+        direction LR
+        pr{"I review and merge<br/>the pull request"} --> checker[["production-checker<br/>tests the release build"]]
+    end
+    idea(["Idea"]) --> decide --> create --> check --> deliver
+    bug(["Bug"]) --> create
+```
+
+Rectangles are skills, double borders are agents, and diamonds are my decisions. A problem found in step 3 or 4 goes back to step 2.
+
+**A skill is a method** that the assistant follows:
+
+| Skill | Role |
+|---|---|
+| [`design-screen`](.claude/skills/design-screen/SKILL.md) | Design or review a screen with Spark and a UX checklist |
+| [`plan-feature`](.claude/skills/plan-feature/SKILL.md) | Compare options, then list the changes and tests |
+| [`feature-slice`](.claude/skills/feature-slice/SKILL.md) | Build from domain to data to UI, with tests at each step |
+| [`fix-bug`](.claude/skills/fix-bug/SKILL.md) | Reproduce, prove with a failing test, fix the cause |
+| [`verify-android`](.claude/skills/verify-android/SKILL.md) | Run every check and report the real results |
+| [`write-docs`](.claude/skills/write-docs/SKILL.md) | Record decisions, and check each sentence against the code |
+| [`submission-check`](.claude/skills/submission-check/SKILL.md) | Compare the repository with each requirement |
+
+**An agent is an independent check.** It starts without the reasoning of the author, and may not edit the project:
+
+| Agent | Role |
+|---|---|
+| [`android-reviewer`](.claude/agents/android-reviewer.md) | Looks for bugs, leaks, slow code and broken module rules |
+| [`device-tester`](.claude/agents/device-tester.md) | Rotates, restarts and disconnects the app on an emulator |
+| [`production-checker`](.claude/agents/production-checker.md) | Judges the release build before submission or release |
+
+Not every change needs every step. A document needs none of them, and a bug needs no design. The last check was worth it: it found three bugs that the tests and earlier reviews had missed.
+
+## Choices and their cost
 
 | Choice | Reason | Cost |
 |---|---|---|
@@ -129,23 +323,22 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 | MVVM with `StateFlow` | The ViewModel survives rotation, and the UI always has a current value | Each screen needs explicit state |
 | Navigation Compose | One activity, and Android restores the open screen | One more library |
 | Hilt | Replaces hand-written containers, with errors found at compile time | Generated code adds build time |
-| Albums before tracks | 100 covers are quicker to look through than 5,000 rows | One more tap to reach a track |
-| Two tabs, no bottom bar | There are only two places to go, and search belongs with the albums | To revisit with a third destination |
-| Favourites in their own table | An update cannot erase them, and a tap does not reload the tracks | Some ViewModels combine two sources |
-| Search in memory | Results follow each letter, offline, with no index. Tracks are read only during a search, outside the main thread | To revisit with a database text search if the feed grows a lot |
 | Room as the source of truth | Albums stay available offline, with one path from data to screen | A database schema to maintain |
+| Favourites in their own table | An update cannot erase them, and a tap does not reload the tracks | Some ViewModels combine two sources |
 | `ETag` saved with the tracks | An unchanged feed is not downloaded or written again | A change to what is saved from the feed must clear it |
 | Separate network, database and domain models | A feed or schema change stays inside `:data` | Small mappers to maintain |
-| Retrofit and Kotlin Serialization | Already in the project, suited to coroutines and Kotlin | None added |
-| Coil | Already in the project, made for Compose, with image caching | None added |
+| Albums before tracks | 100 covers are quicker to look through than 5,000 rows | One more tap to reach a track |
+| Two tabs, no bottom bar | There are only two places to go, and search belongs with the albums | To revisit with a third destination |
+| Search in memory | Results follow each letter, offline, with no index | To revisit with a database text search if the feed grows a lot |
+| No pagination | The feed has no pages, and no list needs them | To revisit if the feed grows a lot |
+| Retrofit, Kotlin Serialization and Coil | Already in the project, made for Kotlin and coroutines | None added |
 | Spark | The design system already used by the project | Its components limit custom styling |
-| No use-case classes yet | They would only forward calls to the repository | To revisit when logic is shared |
 
 ## Problems found and fixed
 
-The two about an empty answer and an unreadable database were in my own first version. The final check found them.
+In the original project:
 
-| Problem in the original project | Fix |
+| Problem | Fix |
 |---|---|
 | The build failed because the libraries need SDK 36 | Compile against SDK 36 |
 | The feed address pointed to a host that no longer exists | Use the address from the brief |
@@ -160,39 +353,20 @@ The two about an empty answer and an unreadable database were in my own first ve
 | The clock and battery were white on white when the phone was in dark mode | Orange status bar with white icons |
 | Content could sit under the camera cutout in landscape | The screen respects the cutout |
 | The detail screen added a second launcher icon, and other apps could open it | It is no longer a separate activity |
-| An empty answer from the server would erase every saved album | It counts as a failed update |
-| A database that cannot be opened would crash the app at each start | Shows the error, and reads again until it works |
 | The detail screen never received the chosen album | The album id is part of the route |
 
-## Tests
+In my own first versions, found by the final check:
 
-All automated tests run on the JVM and need no device or network:
-
-- **Repository and ViewModel:** plain unit tests with small fakes, for every state, retries and cancellation
-- **Database and screens:** tests on real Room, including the migration from the first version, and Compose code with Robolectric, including the columns and margins of each screen width
-- **Navigation:** the real activity with fake repositories, including when it is recreated, double taps, and a favourite added in the details showing in its tab
-- **Network:** the feed address and parsing, with a canned response
-
-| When | What must pass |
+| Problem | Fix |
 |---|---|
-| Each commit that changes code (local hook) | Unit tests |
-| Each pull request (GitHub Actions) | Lint, unit tests and at least 85% coverage of logic, then the build |
+| An empty answer from the server erased every saved album | It counts as a failed update |
+| A database that cannot be opened crashed the app at each start | Shows the error, and reads again until it works |
+| A double tap on some buttons also opened an album | The first screen ignores the second tap |
 
-Coverage counts `:domain`, `:data` and the ViewModels. It leaves out Compose UI, Hilt wiring and generated code, where a percentage says little about quality.
+## More documents
 
-## AI-assisted workflow
-
-I use Claude Code as an assistant. The project rules are in [CLAUDE.md](CLAUDE.md), and the skills and agents are in [`.claude/`](.claude). I approve each design and plan before it is built.
-
-```mermaid
-graph LR
-    design["Design"] --> plan["Plan"] --> build["Build and unit test"] --> verify["Verify"] --> review["Review"] --> device["Device test"]
-    verify -. fails .-> build
-    review -. finds a bug .-> build
-    device -. finds a bug .-> build
-```
-
-- **Skills are repeatable methods:** `design-screen`, `plan-feature`, `feature-slice`, `fix-bug`, `verify-android`, `write-docs`, `submission-check`.
-- **Agents give an independent check of finished work:** `android-reviewer` reads the code, `device-tester` runs the app, and `production-checker` compares the release build with the assignment before submission.
-
-Small changes skip the steps they do not need. Each change has its own branch and pull request, which I review and merge myself.
+- [Architecture, patterns and libraries](docs/architecture.md)
+- [Decision records](docs/adr): Room, no pagination, one activity, favourites and `ETag`
+- [Design specifications](docs/design), one for each feature
+- [All screenshots](docs/screenshots)
+- [The assignment](docs/ASSIGNMENT.md)
