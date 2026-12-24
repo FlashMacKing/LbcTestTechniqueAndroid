@@ -55,7 +55,8 @@ class DefaultFavoriteRepositoryTest {
         repository.setFavorite(2, isFavorite = true)
 
         database.trackDao().replaceAll(
-            listOf(TrackEntity(id = 1, albumId = 1, title = "new", imageUrl = "large", thumbnailUrl = "small"))
+            listOf(TrackEntity(id = 1, albumId = 1, title = "new", imageUrl = "large", thumbnailUrl = "small")),
+            etag = null,
         )
 
         assertEquals(setOf(1, 2), repository.observeFavoriteIds().first())
@@ -64,13 +65,13 @@ class DefaultFavoriteRepositoryTest {
     @Test
     fun `lists the favourite tracks in order, and follows both favourites and updates`() = runTest {
         listOf(3, 1, 99).forEach { repository.setFavorite(it, isFavorite = true) }
-        database.trackDao().replaceAll(listOf(track(3), track(2), track(1)))
+        database.trackDao().replaceAll(listOf(track(3), track(2), track(1)), etag = null)
         assertEquals(listOf(1, 3), repository.observeFavoriteTracks().first().map { it.id })
 
         repository.setFavorite(1, isFavorite = false)
         assertEquals(listOf(3), repository.observeFavoriteTracks().first().map { it.id })
 
-        database.trackDao().replaceAll(listOf(track(99, title = "back")))
+        database.trackDao().replaceAll(listOf(track(99, title = "back")), etag = null)
         assertEquals(listOf("back"), repository.observeFavoriteTracks().first().map { it.title })
     }
 

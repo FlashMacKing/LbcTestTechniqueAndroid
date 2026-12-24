@@ -1,6 +1,7 @@
 package fr.leboncoin.data.repository
 
 import fr.leboncoin.data.local.AlbumRow
+import fr.leboncoin.data.local.FeedVersionEntity
 import fr.leboncoin.data.local.TrackDao
 import fr.leboncoin.data.local.TrackEntity
 import fr.leboncoin.data.remote.api.AlbumApiService
@@ -13,14 +14,21 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import okhttp3.Headers.Companion.headersOf
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Test
+import retrofit2.HttpException
+import retrofit2.Response
 import java.io.IOException
 
 class DefaultAlbumRepositoryTest {
 
     private val dao = FakeTrackDao()
+    private val sentEtags = mutableListOf<String?>()
 
     @Test
     fun `a refresh saves the received tracks and returns their count`() = runTest {
@@ -83,11 +91,77 @@ class DefaultAlbumRepositoryTest {
         }
     }
 
-    private fun repository(feed: () -> List<TrackDto>) = DefaultAlbumRepository(
+    @Test
+    fun `an unchanged feed is not downloaded again, and counts as a success`() = runTest {
+        repository { listOf(dto(7), dto(8)) }.refreshAlbums()
+        val repository = repositoryAnswering { notModified() }
+
+        val result = repository.refreshAlbums()
+
+        assertEquals(listOf(null, "etag"), sentEtags)
+        // Not 0, which would mean that the feed is empty.
+        assertEquals(Result.success(2), result)
+        assertEquals(listOf(track(7), track(8)), repository.observeTracks().first())
+        assertEquals("nothing is written", 1, dao.replaceCount)
+    }
+
+    @Test
+    fun `a changed feed replaces the tracks, and its etag is sent next time`() = runTest {
+        repository { listOf(dto(7)) }.refreshAlbums()
+        val repository = repositoryAnswering { ok(listOf(dto(7), dto(8)), etag = "new") }
+
+        assertEquals(Result.success(2), repository.refreshAlbums())
+        repository.refreshAlbums()
+
+        assertEquals(listOf(null, "etag", "new"), sentEtags)
+        assertEquals(listOf(track(7), track(8)), repository.observeTracks().first())
+    }
+
+    @Test
+    fun `a server without etags is asked for the whole feed each time`() = runTest {
+        val repository = repositoryAnswering { ok(listOf(dto(7)), etag = null) }
+
+        repository.refreshAlbums()
+        repository.refreshAlbums()
+
+        assertEquals(listOf<String?>(null, null), sentEtags)
+    }
+
+    @Test
+    fun `a server error is a failure, and keeps the tracks and the etag`() = runTest {
+        repository { listOf(dto(7)) }.refreshAlbums()
+        val repository = repositoryAnswering { Response.error(500, "".toResponseBody()) }
+
+        val result = repository.refreshAlbums()
+
+        assertEquals(500, (result.exceptionOrNull() as HttpException).code())
+        assertEquals(listOf(track(7)), repository.observeTracks().first())
+        assertEquals("etag", dao.feedEtag())
+    }
+
+    private fun repository(feed: () -> List<TrackDto>) = repositoryAnswering { ok(feed(), etag = "etag") }
+
+    private fun repositoryAnswering(respond: () -> Response<List<TrackDto>>) = DefaultAlbumRepository(
         albumApiService = object : AlbumApiService {
-            override suspend fun getAlbums() = feed()
+            override suspend fun getTracks(etag: String?): Response<List<TrackDto>> {
+                sentEtags += etag
+                return respond()
+            }
         },
         trackDao = dao,
+    )
+
+    private fun ok(tracks: List<TrackDto>, etag: String?): Response<List<TrackDto>> =
+        Response.success(tracks, if (etag == null) headersOf() else headersOf("ETag", etag))
+
+    private fun notModified(): Response<List<TrackDto>> = Response.error(
+        "".toResponseBody(),
+        okhttp3.Response.Builder()
+            .request(Request.Builder().url("https://example.com").build())
+            .protocol(Protocol.HTTP_1_1)
+            .code(304)
+            .message("Not Modified")
+            .build(),
     )
 
     private fun dto(id: Int) =
@@ -98,6 +172,9 @@ class DefaultAlbumRepositoryTest {
 
     private class FakeTrackDao : TrackDao {
         private val albums = MutableStateFlow(emptyList<TrackEntity>())
+        private var version: FeedVersionEntity? = null
+        var replaceCount = 0
+            private set
 
         override fun observeAll() = albums
 
@@ -116,6 +193,19 @@ class DefaultAlbumRepositoryTest {
 
         override suspend fun deleteAll() {
             albums.value = emptyList()
+            replaceCount++
+        }
+
+        override suspend fun count() = albums.value.size
+
+        override suspend fun feedEtag() = version?.etag
+
+        override suspend fun saveFeedVersion(version: FeedVersionEntity) {
+            this.version = version
+        }
+
+        override suspend fun deleteFeedVersion() {
+            version = null
         }
     }
 }
