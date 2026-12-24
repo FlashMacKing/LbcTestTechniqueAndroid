@@ -102,6 +102,8 @@ A track has three forms, so a change on one side does not spread to the others:
 | **Process death** | The open screen, the tab, the search and the scroll position are restored, and data is read from the database |
 | **Offline with saved albums** | Shows them, with a notice and Retry |
 | **Offline with nothing saved** | Shows an error and Try again |
+| **The server sends an empty feed** | A failed update when albums are saved, because a mistake of the server is more likely than the end of all albums |
+| **The database cannot be read** | An error instead of a crash. The app reads again after 2 seconds, then less and less often, up to every 16 seconds |
 | **Refresh fails halfway** | The transaction leaves the saved albums unchanged |
 | **App update that changes the database** | A migration keeps the saved albums |
 | **A favourite cannot be saved** | The heart does not change, and the error is logged |
