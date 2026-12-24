@@ -42,7 +42,7 @@ graph TD
 | Module | Contains | Does not know about |
 |---|---|---|
 | `:app` | Startup, the single activity, navigation between features, analytics | How data is stored or downloaded |
-| `:feature:albums` | List, filter, their ViewModel and state | `:data`, the detail screen |
+| `:feature:albums` | List, search, filter, their ViewModel and state | `:data`, the detail screen |
 | `:feature:detail` | Detail screen, its ViewModel and state | `:data`, the list |
 | `:core:ui` | The heart button and the full-page message | Everything else |
 | `:data` | Network, database, repositories, Hilt modules | The screens |
@@ -61,10 +61,10 @@ graph LR
     db -->|"Flow of Album"| vm["ViewModel"]
     db -->|"Flow of favourite ids"| vm
     vm -->|"StateFlow of UiState"| screen["Screen"]
-    screen -->|"events: refresh, heart, filter"| vm
+    screen -->|"events: refresh, heart, filter, search"| vm
 ```
 
-State goes down to the screen, and events go up to the ViewModel. A screen never changes its own data: it sends an event, the database changes, and the new state comes back through the same path.
+State goes down to the screen, and events go up to the ViewModel. The one exception is the search field, which owns its text so that no typed letter is lost, and reports it to the ViewModel. A screen never changes its own data: it sends an event, the database changes, and the new state comes back through the same path.
 
 An album has three forms, so a change on one side does not spread to the others:
 
@@ -92,7 +92,7 @@ An album has three forms, so a change on one side does not spread to the others:
 | Situation | What the app does |
 |---|---|
 | **Rotation** | The ViewModel keeps the state. Nothing is downloaded again |
-| **Process death** | The open album, the filter and the scroll position are restored, and data is read from the database |
+| **Process death** | The open album, the search, the filter and the scroll position are restored, and data is read from the database |
 | **Offline with saved albums** | Shows them, with a notice and Retry |
 | **Offline with nothing saved** | Shows an error and Try again |
 | **Refresh fails halfway** | The transaction leaves the saved albums unchanged |
@@ -119,6 +119,7 @@ An album has three forms, so a change on one side does not spread to the others:
 ## Performance
 
 - The database is read and mapped away from the main thread.
+- The list is searched in memory, also away from the main thread.
 - The grid only builds the visible cards and uses stable keys.
 - A heart tap reads the favourite ids again, not the 5,000 albums.
 - Both screens share one image loader and its caches.
