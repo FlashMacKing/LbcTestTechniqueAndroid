@@ -22,6 +22,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.TestTimeSource
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumsViewModelTest {
@@ -33,6 +35,7 @@ class AlbumsViewModelTest {
 
     private val repository = FakeAlbumRepository()
     private val favorites = FakeFavoriteRepository()
+    private val timeSource = TestTimeSource()
     private val albums = listOf(Album(id = 1, trackCount = 50, coverUrl = "cover"))
 
     @Test
@@ -99,6 +102,45 @@ class AlbumsViewModelTest {
 
         repository.succeed(albums)
         assertFalse(viewModel.uiState.value.isRefreshing)
+        assertEquals(1, repository.refreshCount)
+    }
+
+    @Test
+    fun `a return updates only when the last check is an hour old, without an indicator`() = runTest(mainDispatcher) {
+        val viewModel = observedViewModel()
+        repository.succeed(albums)
+
+        timeSource += 59.minutes
+        viewModel.refreshIfOld()
+        assertEquals(1, repository.refreshCount)
+
+        timeSource += 1.minutes
+        viewModel.refreshIfOld()
+        assertEquals(2, repository.refreshCount)
+        assertEquals(loaded(updateFailed = false), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `the hour starts again after each check, also one asked by the user`() = runTest(mainDispatcher) {
+        val viewModel = observedViewModel()
+        repository.succeed(albums)
+        timeSource += 50.minutes
+        viewModel.refresh()
+        repository.succeed(albums)
+
+        timeSource += 50.minutes
+        viewModel.refreshIfOld()
+
+        assertEquals(2, repository.refreshCount)
+    }
+
+    @Test
+    fun `a return does not start a second update while one is running`() = runTest(mainDispatcher) {
+        val viewModel = observedViewModel()
+
+        timeSource += 60.minutes
+        viewModel.refreshIfOld()
+
         assertEquals(1, repository.refreshCount)
     }
 
@@ -213,7 +255,7 @@ class AlbumsViewModelTest {
     fun `a favourite changed during a long visit to a track is already up to date on return`() =
         runTest(mainDispatcher) {
             repository.save("title")
-            val viewModel = AlbumsViewModel(repository, favorites, Dispatchers.Main)
+            val viewModel = AlbumsViewModel(repository, favorites, Dispatchers.Main, timeSource)
             val screen = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
             viewModel.setQuery("title")
             screen.cancel()
@@ -232,7 +274,7 @@ class AlbumsViewModelTest {
     private fun loaded(updateFailed: Boolean) = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed))
 
     private fun TestScope.observedViewModel(filterDispatcher: CoroutineDispatcher = Dispatchers.Main) =
-        AlbumsViewModel(repository, favorites, filterDispatcher).also { viewModel ->
+        AlbumsViewModel(repository, favorites, filterDispatcher, timeSource).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         }
 

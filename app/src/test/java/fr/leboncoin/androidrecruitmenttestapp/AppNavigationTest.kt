@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dagger.hilt.android.testing.BindValue
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -34,6 +35,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 @HiltAndroidTest
 @UninstallModules(RepositoryModule::class, DispatcherModule::class)
@@ -61,6 +64,23 @@ class AppNavigationTest {
     @BindValue
     @FilterDispatcher
     val filterDispatcher: CoroutineDispatcher = Dispatchers.Main
+
+    @Test
+    fun `the albums are checked again on return to the app after an hour, but not before`() {
+        composeRule.waitForIdle()
+        leaveAppFor(Duration.ofMinutes(59))
+        assertEquals(1, fakeRepository.refreshCount)
+
+        leaveAppFor(Duration.ofMinutes(1))
+        assertEquals(2, fakeRepository.refreshCount)
+    }
+
+    private fun leaveAppFor(duration: Duration) {
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+        ShadowSystemClock.advanceBy(duration)
+        composeRule.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        composeRule.waitForIdle()
+    }
 
     @Test
     fun `an album opens its tracks, a track opens its details, and back returns step by step`() {
