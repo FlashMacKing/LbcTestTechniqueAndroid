@@ -276,7 +276,7 @@ For each published version, raise `versionCode` and keep `app/build/outputs/mapp
 
 ### Production checklist
 
-This table is the whole release setup. **Next** means that it is not built yet.
+This table is the whole release setup. **Next** means that it is not built yet, and the [roadmap](docs/roadmap.md) says when and why.
 
 | Area | What production needs | State |
 |---|---|---|
@@ -291,7 +291,8 @@ This table is the whole release setup. **Next** means that it is not built yet.
 | **Identity** | A real app name | Done |
 | **Backup** | Favourites that follow the user to a new phone | Done |
 | **Crash reports** | A service that tells the team about crashes and slow screens | Next |
-| **Devices** | Tests on API 24, on a real phone and with TalkBack. So far, an emulator with Android 14 | Next |
+| **Real phone** | The release version used on a real phone | Done |
+| **Older phones and TalkBack** | Tests on API 24 and with TalkBack | Next |
 | **Analytics** | A real service instead of the log | Next |
 
 The minified app was tested on the emulator with a test key: main path, rotation, process death, offline restart, backup and restore, and 3,000 random events, without a crash.
@@ -397,6 +398,7 @@ In my own first versions, found by the final check:
 ## More documents
 
 - [Architecture, patterns and libraries](docs/architecture.md)
+- [Roadmap](docs/roadmap.md): the next four versions, built around features, and what is left out on purpose
 - [Decision records](docs/adr): Room, no pagination, one activity, favourites and `ETag`
 - [Design specifications](docs/design), one for each feature
 - [All screenshots](docs/screenshots)
