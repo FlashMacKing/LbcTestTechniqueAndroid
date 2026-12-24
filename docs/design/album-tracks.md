@@ -2,6 +2,8 @@
 
 Status: approved, 2026-12-24
 
+> The [redesign](redesign.md) adds "See all" and a track number under each image.
+
 **Goal:** from one track, the user can reach the other tracks of the same album.
 
 ## Layout

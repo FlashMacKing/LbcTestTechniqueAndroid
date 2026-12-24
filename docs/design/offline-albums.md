@@ -2,6 +2,8 @@
 
 Status: approved, 2026-12-23
 
+> The [redesign](redesign.md) replaces the list layout and the refresh button. The states and the rules for offline use remain.
+
 **Goal:** the user can browse the albums at any time, including offline and after a restart.
 
 ## Layout

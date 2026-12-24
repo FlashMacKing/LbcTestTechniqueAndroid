@@ -8,21 +8,25 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 
 | Feature | State |
 |---|---|
-| Album list with images | Done |
-| List kept on rotation, without a new download | Done |
+| Grid of 100 albums, and a page with the 50 tracks of each | Done |
+| Track details, with the other tracks of the album | Done |
+| Favourites in their own tab, with Undo after a removal | Done |
+| Search in all track titles | Done |
+| Everything above offline and after a restart | Done |
+| Pull to refresh, without a refresh button | Done |
+| Loading, error, empty and update-failed states | Done |
+| Screen, search and position kept on rotation and after Android closes the app | Done |
+| Layouts for phones, landscape and tablets | Done |
 | Multi-module structure with Hilt | Done |
 | Continuous integration and coverage check | Done |
-| Albums saved on the device, available offline and after a restart | Done |
-| Loading, error, empty and update-failed states | Done |
-| Two columns on wide screens | Done |
-| Detail screen, also available offline | Done |
-| Favourites on both screens, with a filter | Done |
-| Search by title, also offline and among favourites | Done |
-| Other tracks of the same album in the details | Done |
 
-| Albums | Search | Only favourites | Details | Update failed | Nothing saved |
+The feed is one list of 5,000 items. Each has an `albumId`, and they form 100 albums of 50, so the app calls an item a track.
+
+| Albums | One album | Track details | Search | Undo | Offline |
 |---|---|---|---|---|---|
-| <img src="docs/screenshots/search/list.png" width="150" alt="List of albums with hearts and a search field"> | <img src="docs/screenshots/search/results.png" width="150" alt="Albums whose title contains both typed words"> | <img src="docs/screenshots/favorites/filter.png" width="150" alt="List filtered to the favourites"> | <img src="docs/screenshots/album-tracks/detail.png" width="150" alt="Large image, title and numbers of one album, with a row of its other tracks"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="150" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="150" alt="Error message with a Try again button"> |
+| <img src="docs/screenshots/redesign/albums.png" width="150" alt="Grid of album covers under two tabs and a search field"> | <img src="docs/screenshots/redesign/album.png" width="150" alt="The tracks of one album, each with a heart"> | <img src="docs/screenshots/redesign/details.png" width="150" alt="Large image, title and numbers of one track, with other tracks of its album"> | <img src="docs/screenshots/redesign/search.png" width="150" alt="Tracks whose title contains both typed words"> | <img src="docs/screenshots/redesign/undo.png" width="150" alt="Empty favourites with a message that offers Undo"> | <img src="docs/screenshots/redesign/update-failed.png" width="150" alt="Saved albums with a notice that the update failed"> |
+
+More screens, including [landscape](docs/screenshots/redesign/landscape.png), [tablet](docs/screenshots/redesign/tablet.png) and [large text](docs/screenshots/redesign/large-text.png), are in [docs/screenshots/redesign](docs/screenshots/redesign).
 
 ## Run it
 
@@ -45,32 +49,36 @@ git config core.hooksPath .githooks
 
 The full summary of architecture, patterns and libraries is in [docs/architecture.md](docs/architecture.md).
 
-The app has six modules. An arrow means "depends on".
+The app has seven modules. An arrow means "depends on".
 
 ```mermaid
 graph TD
     app[":app<br/>startup, activities, analytics"]
-    albums[":feature:albums<br/>list screen and ViewModel"]
-    detail[":feature:detail<br/>detail screen and ViewModel"]
+    albums[":feature:albums<br/>albums, search and favourites"]
+    album[":feature:album<br/>the tracks of one album"]
+    detail[":feature:detail<br/>one track"]
     ui[":core:ui<br/>shared composables"]
     data[":data<br/>network, database and repository"]
     domain[":domain<br/>models and contracts"]
 
     app --> albums
+    app --> album
     app --> detail
     app --> data
     app --> domain
     albums --> ui
+    album --> ui
     detail --> ui
     albums --> domain
+    album --> domain
     detail --> domain
     data --> domain
 ```
 
-- **`:domain`** is pure Kotlin. It defines `Album` and the repository contracts.
+- **`:domain`** is pure Kotlin. It defines `Album`, `Track` and the repository contracts.
 - **`:data`** implements those contracts. Its network and database classes are `internal`, so no other module can use them.
-- **`:feature:albums`** and **`:feature:detail`** know only the contracts, not where albums come from. They do not know about each other.
-- **`:core:ui`** holds the heart button and the full-page message, which both screens use.
+- **The three `:feature` modules** know only the contracts, not where albums come from. They do not know about each other.
+- **`:core:ui`** holds what several screens share: the track row, the heart button, the full-page message and the margins.
 - **`:app`** brings the modules together and handles navigation. Hilt provides the implementation at runtime.
 
 The app follows Clean Architecture layers, with MVVM inside the presentation layer:
@@ -98,7 +106,7 @@ sequenceDiagram
     VM->>Repo: refreshAlbums()
     Repo->>API: GET technical-test.json
     alt Success
-        API-->>Repo: albums
+        API-->>Repo: tracks
         Repo->>DB: replace all in one transaction
         DB-->>VM: new albums
         VM-->>UI: AlbumsUiState
@@ -108,18 +116,20 @@ sequenceDiagram
     end
 ```
 
-The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md), [no paging library yet](docs/adr/0002-no-paging-yet.md), [one activity with Navigation Compose](docs/adr/0003-one-activity-with-navigation-compose.md) and [favourites in their own table](docs/adr/0004-favourites-in-their-own-table.md).
+The reasons are in the decision records: [Room as the source of truth](docs/adr/0001-room-as-source-of-truth.md), [no pagination](docs/adr/0002-no-paging-yet.md), [one activity with Navigation Compose](docs/adr/0003-one-activity-with-navigation-compose.md) and [favourites in their own table](docs/adr/0004-favourites-in-their-own-table.md).
 
 ## Main choices
 
 | Choice | Reason | Cost |
 |---|---|---|
-| Six modules | Boundaries are enforced by the compiler, and each part can be tested alone | More build files than a small app strictly needs |
+| Seven modules | Boundaries are enforced by the compiler, and each part can be tested alone | More build files than a small app strictly needs |
 | MVVM with `StateFlow` | The ViewModel survives rotation, and the UI always has a current value | Each screen needs explicit state |
 | Navigation Compose | One activity, and Android restores the open screen | One more library |
 | Hilt | Replaces hand-written containers, with errors found at compile time | Generated code adds build time |
-| Favourites in their own table | An album update cannot erase them, and a tap does not reload the albums | Each ViewModel combines two sources |
-| Search in the list already in memory | Results follow each letter, offline, with no new query or index. It runs outside the main thread | To revisit with a database text search if the list grows a lot |
+| Albums before tracks | 100 covers are quicker to look through than 5,000 rows | One more tap to reach a track |
+| Two tabs, no bottom bar | There are only two places to go, and search belongs with the albums | To revisit with a third destination |
+| Favourites in their own table | An update cannot erase them, and a tap does not reload the tracks | Some ViewModels combine two sources |
+| Search in memory | Results follow each letter, offline, with no index. Tracks are read only during a search, outside the main thread | To revisit with a database text search if the feed grows a lot |
 | Room as the source of truth | Albums stay available offline, with one path from data to screen | A database schema to maintain |
 | Separate network, database and domain models | A feed or schema change stays inside `:data` | Small mappers to maintain |
 | Retrofit and Kotlin Serialization | Already in the project, suited to coroutines and Kotlin | None added |
@@ -140,7 +150,7 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 | Full network logging was on in release and off in debug | Basic logging, in debug only |
 | The album card reused its `modifier` on the image | The image has its own `Modifier` |
 | A failed download showed an empty screen | Error state with a retry, or saved albums with a notice |
-| Tapping an album or track number did nothing | The numbers are tags, so the whole card opens the album |
+| Tapping an album or track number did nothing | The numbers are tags, so the whole card opened the details. Today an album opens its tracks |
 | The clock and battery were white on white when the phone was in dark mode | Orange status bar with white icons |
 | Content could sit under the camera cutout in landscape | The screen respects the cutout |
 | The detail screen added a second launcher icon, and other apps could open it | It is no longer a separate activity |
@@ -151,8 +161,8 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 All automated tests run on the JVM and need no device or network:
 
 - **Repository and ViewModel:** plain unit tests with small fakes, for every state, retries and cancellation
-- **Database and screens:** tests on real Room, including the migration from the first version, and Compose code with Robolectric, including one and two columns
-- **Navigation:** the real activity with fake repositories, including when it is recreated, and a favourite added in the details showing in the list
+- **Database and screens:** tests on real Room, including the migration from the first version, and Compose code with Robolectric, including the columns and margins of each screen width
+- **Navigation:** the real activity with fake repositories, including when it is recreated, double taps, and a favourite added in the details showing in its tab
 - **Network:** the feed address and parsing, with a canned response
 
 | When | What must pass |

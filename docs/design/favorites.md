@@ -2,6 +2,8 @@
 
 Status: approved, 2026-12-23
 
+> The [redesign](redesign.md) replaces the filter with a Favourites tab, and calls an item a track. The rules for the heart and for saving remain.
+
 **Goal:** the user can mark albums as favourites and show only those, including offline and after a restart.
 
 ## Layout

@@ -2,6 +2,8 @@
 
 Status: approved, 2026-12-24
 
+> The [redesign](redesign.md) moves the search to the Albums tab, where it searches all tracks, and shows the number of results. The matching rules remain.
+
 **Goal:** the user can find an album by the words in its title, online or offline.
 
 ## Layout

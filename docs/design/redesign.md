@@ -56,11 +56,11 @@ There is no top bar on the first screen: the tabs already name the page.
 ## Interactions
 
 - **Pull down on the Albums tab, also while searching:** downloads the feed again. Favourites and album pages follow the saved data, so they need no pull.
-- **Removing a favourite on the Favourites tab:** the track leaves the list, and "Removed from favourites" offers Undo for 10 seconds. Undo puts it back in the same place. Rotation keeps the message.
+- **Removing a favourite on the Favourites tab:** the track leaves the list, and "Removed from favourites" offers Undo for 10 seconds. Undo puts it back in the same place. Rotation keeps the message, and opening another screen ends it.
 - **Tabs:** each one keeps its position, and the search text stays on the Albums tab.
 - **Browse albums:** opens the Albums tab.
 - **See all:** returns to the album if the user came from it, and opens it otherwise.
-- **A quick double tap:** opens one screen only.
+- **A quick double tap:** does one thing only. It opens one screen, or removes one favourite.
 - **Rotation, process death and return from another screen:** keep the tab, the search text and the position.
 
 ## Components
@@ -69,7 +69,7 @@ There is no top bar on the first screen: the tabs already name the page.
 |---|---|
 | Tabs | Spark `TabGroup` and `Tab` |
 | Undo message | Spark `SnackbarHost` and `Snackbar` |
-| Album cover | Spark `Surface`, with the shape `medium` |
+| Album cover | The shared image, with Spark's shape `medium` |
 | Track row | Custom, shared in `:core:ui`: Spark's text, icons and heart. The Spark card had no room for the whole title |
 | Pull to refresh | Material 3 `PullToRefreshBox` with Spark's colours, because Spark has none |
 | See all | Spark `ButtonGhost` |
