@@ -19,7 +19,7 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Android RecruitmentTest App"
+rootProject.name = "Albums"
 include(":app")
 include(":data")
 include(":domain")
