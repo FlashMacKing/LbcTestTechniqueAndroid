@@ -8,6 +8,8 @@ internal class FakeFavoriteRepository : FavoriteRepository {
 
     override fun observeFavoriteIds() = ids
 
+    override fun observeFavoriteTracks() = throw NotImplementedError("Not used yet")
+
     override suspend fun setFavorite(id: Int, isFavorite: Boolean) {
         ids.value = if (isFavorite) ids.value + id else ids.value - id
     }

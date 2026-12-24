@@ -18,6 +18,16 @@ internal interface TrackDao {
     @Query("SELECT * FROM albums WHERE albumId = :albumId ORDER BY id")
     fun observeByAlbumId(albumId: Int): Flow<List<TrackEntity>>
 
+    // With one MIN(), SQLite takes the other columns from the row that holds the smallest value.
+    @Query(
+        """
+        SELECT albumId AS id, trackCount, thumbnailUrl AS coverUrl
+        FROM (SELECT albumId, thumbnailUrl, COUNT(*) AS trackCount, MIN(id) FROM albums GROUP BY albumId)
+        ORDER BY albumId
+        """
+    )
+    fun observeAlbums(): Flow<List<AlbumRow>>
+
     @Insert
     suspend fun insertAll(tracks: List<TrackEntity>)
 

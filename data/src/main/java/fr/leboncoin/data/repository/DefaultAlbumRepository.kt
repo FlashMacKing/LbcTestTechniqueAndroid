@@ -1,11 +1,13 @@
 package fr.leboncoin.data.repository
 
 import android.util.Log
+import fr.leboncoin.data.local.AlbumRow
 import fr.leboncoin.data.local.TrackDao
 import fr.leboncoin.data.local.TrackEntity
 import fr.leboncoin.data.mapper.toDomain
 import fr.leboncoin.data.mapper.toEntity
 import fr.leboncoin.data.remote.api.AlbumApiService
+import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.model.Track
 import fr.leboncoin.domain.repository.AlbumRepository
 import kotlinx.coroutines.CancellationException
@@ -22,6 +24,10 @@ internal class DefaultAlbumRepository @Inject constructor(
     private val albumApiService: AlbumApiService,
     private val trackDao: TrackDao,
 ) : AlbumRepository {
+
+    override fun observeAlbums(): Flow<List<Album>> = trackDao.observeAlbums()
+        .distinctUntilChanged()
+        .map { albums -> albums.map(AlbumRow::toDomain) }
 
     override fun observeTracks(): Flow<List<Track>> = trackDao.observeAll()
         .distinctUntilChanged()

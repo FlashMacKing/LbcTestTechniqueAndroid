@@ -72,6 +72,27 @@ class TrackDaoTest {
         assertEquals(emptyList<TrackEntity>(), dao.observeByAlbumId(3).first())
     }
 
+    @Test
+    fun `groups the tracks into albums, with the image of the first track`() = runTest {
+        dao.replaceAll(
+            listOf(
+                track(12).copy(albumId = 2, thumbnailUrl = "twelve"),
+                track(3).copy(thumbnailUrl = "three"),
+                track(10).copy(albumId = 2, thumbnailUrl = "ten"),
+                track(1).copy(thumbnailUrl = "one"),
+                track(11).copy(albumId = 2, thumbnailUrl = "eleven"),
+            )
+        )
+
+        assertEquals(
+            listOf(
+                AlbumRow(id = 1, trackCount = 2, coverUrl = "one"),
+                AlbumRow(id = 2, trackCount = 3, coverUrl = "ten"),
+            ),
+            dao.observeAlbums().first(),
+        )
+    }
+
     private fun track(id: Int, title: String = "title") =
         TrackEntity(id = id, albumId = 1, title = title, imageUrl = "large", thumbnailUrl = "small")
 }

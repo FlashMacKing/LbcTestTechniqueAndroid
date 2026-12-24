@@ -107,6 +107,8 @@ class TrackDetailViewModelTest {
     private class FakeAlbumRepository(tracks: List<Track>) : AlbumRepository {
         val saved = MutableStateFlow(tracks)
 
+        override fun observeAlbums() = throw NotImplementedError("Not used yet")
+
         override fun observeTracks() = saved
 
         override fun observeTrack(id: Int): Flow<Track?> = saved.map { tracks -> tracks.find { it.id == id } }

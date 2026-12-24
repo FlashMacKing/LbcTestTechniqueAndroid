@@ -1,9 +1,11 @@
 package fr.leboncoin.data.repository
 
+import fr.leboncoin.data.local.AlbumRow
 import fr.leboncoin.data.local.TrackDao
 import fr.leboncoin.data.local.TrackEntity
 import fr.leboncoin.data.remote.api.AlbumApiService
 import fr.leboncoin.data.remote.model.TrackDto
+import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.model.Track
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +52,17 @@ class DefaultAlbumRepositoryTest {
     }
 
     @Test
+    fun `observes the albums`() = runTest {
+        val repository = repository { listOf(dto(7), dto(8), dto(9).copy(albumId = 3)) }
+        repository.refreshAlbums()
+
+        assertEquals(
+            listOf(Album(id = 2, trackCount = 2, coverUrl = "small"), Album(id = 3, trackCount = 1, coverUrl = "small")),
+            repository.observeAlbums().first(),
+        )
+    }
+
+    @Test
     fun `a failed refresh returns the error and keeps the saved tracks`() = runTest {
         val error = IOException("offline")
         repository { listOf(dto(1)) }.refreshAlbums()
@@ -92,6 +105,10 @@ class DefaultAlbumRepositoryTest {
 
         override fun observeByAlbumId(albumId: Int) =
             albums.map { saved -> saved.filter { it.albumId == albumId } }
+
+        override fun observeAlbums() = albums.map { saved ->
+            saved.groupBy { it.albumId }.map { (id, tracks) -> AlbumRow(id, tracks.size, tracks.first().thumbnailUrl) }
+        }
 
         override suspend fun insertAll(albums: List<TrackEntity>) {
             this.albums.value += albums

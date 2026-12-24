@@ -263,6 +263,8 @@ class AlbumsViewModelTest {
         var pending = CompletableDeferred<Result<Int>>()
         var refreshCount = 0
 
+        override fun observeAlbums() = throw NotImplementedError("Not used yet")
+
         override fun observeTracks() = saved
 
         override fun observeTrack(id: Int) = throw NotImplementedError("The list does not read one album")

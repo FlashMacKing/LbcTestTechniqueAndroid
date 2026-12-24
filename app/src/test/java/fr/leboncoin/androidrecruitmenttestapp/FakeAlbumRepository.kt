@@ -14,6 +14,8 @@ internal class FakeAlbumRepository : AlbumRepository {
     var refreshCount = 0
         private set
 
+    override fun observeAlbums() = throw NotImplementedError("Not used yet")
+
     override fun observeTracks() = saved
 
     override fun observeTrack(id: Int) = saved.map { tracks -> tracks.find { it.id == id } }

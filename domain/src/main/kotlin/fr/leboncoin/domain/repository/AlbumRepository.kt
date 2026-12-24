@@ -1,9 +1,13 @@
 package fr.leboncoin.domain.repository
 
+import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.model.Track
 import kotlinx.coroutines.flow.Flow
 
 interface AlbumRepository {
+
+    /** Saved albums, ordered by id. Emits again after each change. */
+    fun observeAlbums(): Flow<List<Album>>
 
     /** Every saved track, ordered by id. Emits again after each change. */
     fun observeTracks(): Flow<List<Track>>
