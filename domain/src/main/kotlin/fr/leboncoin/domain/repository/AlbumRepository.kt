@@ -19,9 +19,9 @@ interface AlbumRepository {
     fun observeTrack(id: Int): Flow<Track?>
 
     /**
-     * Replaces the saved albums with the latest ones.
+     * Replaces the saved albums with the latest ones, or keeps them when nothing changed.
      *
-     * Returns how many tracks were received. On failure, the saved albums are kept.
+     * Returns how many tracks the feed holds. On failure, the saved albums are kept.
      */
     suspend fun refreshAlbums(): Result<Int>
 }

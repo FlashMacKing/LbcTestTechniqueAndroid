@@ -23,7 +23,7 @@ The app must show its data offline, including after a restart. The feed has 5,00
 - Saved albums appear without waiting for the network, and there is one path from data to screen.
 - Each cold start reads all rows before showing the first card, so placeholders appear briefly. The time should be measured on a real phone with a release build.
 - It adds a database schema to maintain. Schemas are exported to `data/schemas/` so that future migrations can be tested.
-- Each cold start downloads and rewrites the whole feed, even when nothing changed. The feed sends an `ETag`, so a conditional request can avoid this later.
+- Each cold start asks the server whether the feed changed, and downloads it only then. See [0005](0005-download-the-feed-only-when-it-changed.md).
 - Favourites must live in their own table, because a refresh deletes every album row.
 
 ## Update, 2026-12-24

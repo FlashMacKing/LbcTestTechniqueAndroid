@@ -28,6 +28,22 @@ class AlbumDatabaseMigrationTest {
         database.close()
     }
 
+    @Test
+    fun `keeps tracks and favourites when the feed version is added, and asks for the whole feed once`() = runTest {
+        createVersion1()
+        context.openOrCreateDatabase(NAME, Context.MODE_PRIVATE, null).use {
+            it.execSQL("CREATE TABLE `favorites` (`id` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+            it.execSQL("INSERT INTO favorites VALUES (7)")
+            it.version = 2
+        }
+
+        val database = Room.databaseBuilder(context, AlbumDatabase::class.java, NAME).build()
+
+        assertEquals(listOf(7), database.favoriteDao().observeTracks().first().map { it.id })
+        assertEquals(null, database.trackDao().feedEtag())
+        database.close()
+    }
+
     /** The table as described in data/schemas, version 1. */
     private fun createVersion1() = context.openOrCreateDatabase(NAME, Context.MODE_PRIVATE, null).use {
         it.execSQL(

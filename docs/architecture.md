@@ -125,6 +125,7 @@ A track has three forms, so a change on one side does not spread to the others:
 
 ## Performance
 
+- The feed is downloaded only when it changed. Otherwise the server answers with no content, and nothing is written.
 - The database is read and mapped away from the main thread.
 - The first screen reads 100 albums. The 5,000 tracks are read only during a search, and searched away from the main thread.
 - The grids only build the visible items and use stable keys.
@@ -137,7 +138,7 @@ Tests run on the JVM, without a device or network. They cover the repositories, 
 
 ## Known limits
 
-- Each cold start downloads the whole feed, even when nothing changed. The feed sends an `ETag`, so this can be avoided later.
+- When one album changes, the whole feed is downloaded, because it is a single file.
 - The first search of a visit reads all tracks into memory. See [why there is no pagination](adr/0002-no-paging-yet.md).
 - The release build is not minified yet, and performance has not been measured on a real phone.
 
@@ -147,3 +148,4 @@ Tests run on the JVM, without a device or network. They cover the repositories, 
 2. [No pagination](adr/0002-no-paging-yet.md)
 3. [One activity with Navigation Compose](adr/0003-one-activity-with-navigation-compose.md)
 4. [Favourites in their own table](adr/0004-favourites-in-their-own-table.md)
+5. [Download the feed only when it changed](adr/0005-download-the-feed-only-when-it-changed.md)

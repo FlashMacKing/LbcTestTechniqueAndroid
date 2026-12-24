@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import retrofit2.HttpException
+import retrofit2.Response
+import java.net.HttpURLConnection.HTTP_NOT_MODIFIED
 import javax.inject.Inject
 
 /** The database is the single source of truth. The network only refreshes it. */
@@ -44,9 +47,15 @@ internal class DefaultAlbumRepository @Inject constructor(
 
     override suspend fun refreshAlbums(): Result<Int> = withContext(Dispatchers.Default) {
         try {
-            val tracks = albumApiService.getAlbums().map { it.toEntity() }
-            trackDao.replaceAll(tracks)
-            Result.success(tracks.size)
+            val response = albumApiService.getTracks(etag = trackDao.feedEtag())
+            if (response.code() == HTTP_NOT_MODIFIED) {
+                // The saved tracks are the current ones, so nothing is written.
+                Result.success(trackDao.count())
+            } else {
+                val tracks = response.requireBody().map { it.toEntity() }
+                trackDao.replaceAll(tracks, etag = response.headers()["ETag"])
+                Result.success(tracks.size)
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -54,6 +63,8 @@ internal class DefaultAlbumRepository @Inject constructor(
             Result.failure(e)
         }
     }
+
+    private fun <T> Response<T>.requireBody(): T = body() ?: throw HttpException(this)
 
     private companion object {
         const val TAG = "AlbumRepository"

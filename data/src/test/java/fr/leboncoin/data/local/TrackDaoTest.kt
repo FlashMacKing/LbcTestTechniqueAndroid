@@ -46,14 +46,15 @@ class TrackDaoTest {
     }
 
     @Test
-    fun `keeps the previous tracks when a replacement fails`() = runTest {
-        dao.replaceAll(listOf(track(1)))
+    fun `keeps the previous tracks and etag when a replacement fails`() = runTest {
+        dao.replaceAll(listOf(track(1)), etag = "first")
 
         assertThrows(SQLiteConstraintException::class.java) {
-            runBlocking { dao.replaceAll(listOf(track(2), track(2))) }
+            runBlocking { dao.replaceAll(listOf(track(2), track(2)), etag = "second") }
         }
 
         assertEquals(listOf(track(1)), dao.observeAll().first())
+        assertEquals("first", dao.feedEtag())
     }
 
     @Test
@@ -92,6 +93,30 @@ class TrackDaoTest {
             dao.observeAlbums().first(),
         )
     }
+
+    @Test
+    fun `keeps the etag of the feed that the saved tracks come from`() = runTest {
+        assertEquals(null, dao.feedEtag())
+
+        dao.replaceAll(listOf(track(1)), etag = "first")
+        assertEquals("first", dao.feedEtag())
+        dao.replaceAll(listOf(track(1), track(2)), etag = "second")
+        assertEquals("second", dao.feedEtag())
+        assertEquals(2, dao.count())
+
+        dao.replaceAll(listOf(track(1)), etag = null)
+        assertEquals(null, dao.feedEtag())
+    }
+
+    @Test
+    fun `has no etag when no track is saved, so the whole feed is asked for`() = runTest {
+        dao.replaceAll(emptyList(), etag = "empty feed")
+
+        assertEquals(null, dao.feedEtag())
+    }
+
+    /** For the tests where the version of the feed does not matter. */
+    private suspend fun TrackDao.replaceAll(tracks: List<TrackEntity>) = replaceAll(tracks, etag = null)
 
     private fun track(id: Int, title: String = "title") =
         TrackEntity(id = id, albumId = 1, title = title, imageUrl = "large", thumbnailUrl = "small")
