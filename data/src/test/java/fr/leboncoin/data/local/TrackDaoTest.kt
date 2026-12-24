@@ -46,14 +46,15 @@ class TrackDaoTest {
     }
 
     @Test
-    fun `keeps the previous tracks when a replacement fails`() = runTest {
-        dao.replaceAll(listOf(track(1)))
+    fun `keeps the previous tracks and etag when a replacement fails`() = runTest {
+        dao.replaceAll(listOf(track(1)), etag = "first")
 
         assertThrows(SQLiteConstraintException::class.java) {
-            runBlocking { dao.replaceAll(listOf(track(2), track(2))) }
+            runBlocking { dao.replaceAll(listOf(track(2), track(2)), etag = "second") }
         }
 
         assertEquals(listOf(track(1)), dao.observeAll().first())
+        assertEquals("first", dao.feedEtag())
     }
 
     @Test
@@ -105,17 +106,6 @@ class TrackDaoTest {
 
         dao.replaceAll(listOf(track(1)), etag = null)
         assertEquals(null, dao.feedEtag())
-    }
-
-    @Test
-    fun `a failed replacement keeps the previous etag too`() = runTest {
-        dao.replaceAll(listOf(track(1)), etag = "first")
-
-        assertThrows(SQLiteConstraintException::class.java) {
-            runBlocking { dao.replaceAll(listOf(track(2), track(2)), etag = "second") }
-        }
-
-        assertEquals("first", dao.feedEtag())
     }
 
     @Test
