@@ -11,6 +11,8 @@ Run one Gradle command, so that independent tasks run in parallel and reuse the 
 ./gradlew :app:assembleDebug testDebugUnitTest :domain:test lintDebug :koverLogLogic :koverVerifyLogic --continue
 ```
 
+Add `:app:assembleRelease` when build files, dependencies, JSON models or navigation routes changed. That build is minified, and can fail when the debug build does not.
+
 It can take several minutes after dependency changes, so allow a long timeout.
 
 Then check:

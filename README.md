@@ -214,7 +214,7 @@ graph LR
     commit["Commit<br/>unit tests, local hook"] --> pr["Pull request"]
     pr --> lint["Lint"]
     pr --> test["Unit tests<br/>coverage of logic ≥ 85%"]
-    lint & test --> build["Build"]
+    lint & test --> build["Build<br/>debug and release"]
     build --> merge["Reviewed and merged by me"]
 ```
 
@@ -245,6 +245,34 @@ Coverage counts `:domain`, `:data` and the ViewModels. It leaves out Compose UI,
 | Network logs | One line per request | None |
 | LeakCanary | Included | Left out |
 | Permissions | Internet, and those of LeakCanary | Internet only |
+| Minified with R8 | No | Yes, 2.7 MB instead of 16.3 MB |
+| Debug logs | Kept | Removed |
+| Signature | Debug key | Your key, or none |
+
+### Build a signed release
+
+The key stays outside the repository. Put these lines in `~/.gradle/gradle.properties`, with a full path and forward slashes:
+
+```properties
+releaseKeystore=C:/keys/albums.jks
+releaseKeystorePassword=...
+releaseKeyAlias=...
+releaseKeyPassword=...
+```
+
+In CI, use variables such as `ORG_GRADLE_PROJECT_releaseKeystore`. Then:
+
+```bash
+# For a phone
+./gradlew :app:assembleRelease
+
+# For a store
+./gradlew :app:bundleRelease
+```
+
+Without these properties, the release still builds, but it is not signed and cannot be installed.
+
+For each published version, raise `versionCode` and keep `app/build/outputs/mapping/release/mapping.txt`. Without that file, a crash report from the minified app cannot be read.
 
 ### Production checklist
 
@@ -257,14 +285,16 @@ This table is the whole release setup. **Next** means that it is not built yet.
 | **Privacy** | One permission, no tracking service, no secret in the repository | Done |
 | **Security** | HTTPS addresses for the feed and its images, and data from other apps is dropped at start | Done |
 | **Checks** | Lint, tests and coverage before each merge | Done |
-| **Signing** | A key kept outside the repository, read from the environment | Next |
-| **Size** | Minification with R8. A trial went from 16.4 MB to 3.7 MB | Next |
-| **Release in CI** | Build the release version on each pull request | Next |
+| **Signing** | A key read from outside the repository | Done. The final key belongs to the publisher |
+| **Size** | Minification with R8, and no unused resources | Done |
+| **Release in CI** | Build the release version on each pull request | Done |
+| **Identity** | A real app name | Done |
+| **Backup** | Favourites that follow the user to a new phone | Done |
 | **Crash reports** | A service that tells the team about crashes and slow screens | Next |
 | **Devices** | Tests on API 24, on a real phone and with TalkBack. So far, an emulator with Android 14 | Next |
-| **Identity** | A real app name, chosen backup rules, and a real analytics service instead of the log | Next |
+| **Analytics** | A real service instead of the log | Next |
 
-`./gradlew :app:assembleRelease` builds the release version today, without a signature. A copy signed with a test key handled 6,000 random events without a crash. That was before the last bug fixes.
+The minified app was tested on the emulator with a test key: main path, rotation, process death, offline restart, backup and restore, and 3,000 random events, without a crash.
 
 ## Skills and agents pipeline
 

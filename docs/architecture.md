@@ -143,7 +143,7 @@ Tests run on the JVM, without a device or network. They cover the repositories, 
 
 - When one album changes, the whole feed is downloaded, because it is a single file.
 - The first search of a visit reads all tracks into memory. See [why there is no pagination](adr/0002-no-paging-yet.md).
-- The release build is not minified yet, and performance has not been measured on a real phone.
+- Performance has not been measured on a real phone.
 
 ## Decision records
 
