@@ -1,0 +1,12 @@
+<resources>
+    <string name="album_title">Album #%1$d</string>
+    <string name="album_back">Back</string>
+    <string name="album_loading">Loading album</string>
+    <plurals name="album_track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <string name="album_not_found_title">Album not found</string>
+    <string name="album_not_found_message">It may have been removed.</string>
+    <string name="album_not_found_action">Back to albums</string>
+</resources>
