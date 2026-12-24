@@ -2,9 +2,11 @@ package fr.leboncoin.feature.albums
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
@@ -26,6 +28,7 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -192,11 +195,66 @@ class AlbumsScreenTest {
         show()
         composeRule.onNodeWithText("Favourites").performClick()
 
+        ignoreDoubleTapTime()
         composeRule.onNodeWithText("title 2").assert(hasText("Album #1 · Track #2")).performClick()
         composeRule.onNodeWithContentDescription("Favourite: title 1").assertIsOn().performClick()
 
         assertEquals(listOf(tracks[1]), clickedTracks)
         assertEquals(listOf(1), removedFavorites)
+    }
+
+    @Test
+    fun `the restored favourite is visible, even above the first one on the screen`() {
+        favoritesState = FavoritesUiState(tracks)
+        show()
+        composeRule.onNodeWithText("Favourites").performClick()
+        grid().performScrollToIndex(10)
+
+        favoritesState = FavoritesUiState(tracks - tracks[10], removedId = 11)
+        composeRule.onNodeWithText("title 12").assertIsDisplayed()
+        favoritesState = FavoritesUiState(tracks)
+
+        composeRule.onNodeWithText("title 11").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a double tap on a heart does not remove the favourite that moves under the finger`() {
+        favoritesState = FavoritesUiState(tracks)
+        show()
+        composeRule.onNodeWithText("Favourites").performClick()
+        ignoreDoubleTapTime()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithContentDescription("Favourite: title 1").performClick()
+        favoritesState = FavoritesUiState(tracks.drop(1), removedId = 1)
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
+        assertEquals(listOf(1), removedFavorites)
+
+        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
+        assertEquals(listOf(1, 2), removedFavorites)
+    }
+
+    /** The same process keeps enum hashes, so only a device proves the return after a real process death. */
+    @Test
+    fun `the search text returns when the albums are read again after a restore`() {
+        val restoration = StateRestorationTester(composeRule)
+        // A new process shows the loading state first.
+        var isNewProcess by mutableStateOf(false)
+        restoration.setContent {
+            val isLoading = remember { isNewProcess } && isNewProcess
+            TestScreen(if (isLoading) AlbumsUiState(AlbumsContent.Loading) else albumsState)
+        }
+        composeRule.onNode(hasSetTextAction()).performTextInput("title 1")
+        composeRule.waitForIdle()
+
+        isNewProcess = true
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+        isNewProcess = false
+
+        composeRule.onNode(hasSetTextAction()).assert(hasText("title 1"))
     }
 
     @Test
@@ -415,10 +473,18 @@ class AlbumsScreenTest {
         albumsState = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed = false, search = search))
     }
 
-    private fun show() = composeRule.setContent {
+    private fun ignoreDoubleTapTime() {
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(500)
+    }
+
+    private fun show() = composeRule.setContent { TestScreen() }
+
+    @Composable
+    private fun TestScreen(albums: AlbumsUiState = albumsState) {
         SparkTheme {
             AlbumsScreen(
-                albums = albumsState,
+                albums = albums,
                 favorites = favoritesState,
                 onAlbumClick = { clickedAlbums += it },
                 onTrackClick = { clickedTracks += it },

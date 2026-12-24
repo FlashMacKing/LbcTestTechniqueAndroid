@@ -51,8 +51,15 @@ internal fun AlbumsRoute(
     AlbumsScreen(
         albums = albums,
         favorites = favorites,
-        onAlbumClick = onAlbumClick,
-        onTrackClick = onTrackClick,
+        // Undo would otherwise be offered again on return, long after the removal.
+        onAlbumClick = { album ->
+            favoritesViewModel.forgetRemoved()
+            onAlbumClick(album)
+        },
+        onTrackClick = { track ->
+            favoritesViewModel.forgetRemoved()
+            onTrackClick(track)
+        },
         onRefresh = albumsViewModel::refresh,
         onQueryChange = albumsViewModel::setQuery,
         onFavoriteChange = albumsViewModel::setFavorite,
@@ -97,7 +104,8 @@ internal fun AlbumsScreen(
         // Outside the tabs, so Undo remains while the user looks at the other one.
         snackbarHost = { UndoMessage(favorites.removedId, onUndoRemove, onUndoExpired) },
     ) { contentPadding ->
-        tabStates.SaveableStateProvider(selectedTab) {
+        // Not the enum itself: its hash is part of the saved key, and changes when the process restarts.
+        tabStates.SaveableStateProvider(selectedTab.name) {
             when (selectedTab) {
                 AlbumsTab.Albums -> AlbumsTabContent(
                     uiState = albums,

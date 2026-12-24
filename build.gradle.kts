@@ -33,7 +33,6 @@ kover {
                     "*.BuildConfig",
                     // Files that hold only composables
                     "*ScreenKt*",
-                    "*ItemKt*",
                     "*ImageKt*",
                     "*NavigationKt*",
                     "*_Factory",

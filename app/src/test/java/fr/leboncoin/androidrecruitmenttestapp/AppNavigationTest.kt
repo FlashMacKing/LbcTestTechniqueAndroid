@@ -86,11 +86,27 @@ class AppNavigationTest {
 
         composeRule.onNodeWithText("Favourites").performClick()
         composeRule.onNodeWithText("title 2").assertIsDisplayed()
+        ignoreDoubleTapTime()
         composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
         composeRule.onNodeWithText("No favourites yet").assertIsDisplayed()
 
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithText("Undo").performClick()
+
+        composeRule.onNodeWithText("title 2").assertIsDisplayed()
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Undo is not offered again after a visit to another screen`() {
+        favorites.ids.value = setOf(1, 2)
+        composeRule.onNodeWithText("Favourites").performClick()
+        ignoreDoubleTapTime()
+        composeRule.onNodeWithContentDescription("Favourite: title 1").performClick()
+        composeRule.onNodeWithText("Undo").assertIsDisplayed()
+
+        openTrack("title 2")
+        back()
 
         composeRule.onNodeWithText("title 2").assertIsDisplayed()
         composeRule.onNodeWithText("Undo").assertDoesNotExist()
@@ -195,14 +211,16 @@ class AppNavigationTest {
     }
 
     @Test
-    fun `a double tap on an album does not open the track that appears under the finger`() {
+    fun `a double tap on an album does not act on the track that appears under the finger`() {
         composeRule.onNodeWithText("Album #1").assertIsDisplayed()
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithText("Album #1").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(200)
         composeRule.onNodeWithText("title 2").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithContentDescription("Favourite: title 3").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.autoAdvance = true
 
+        assertEquals(emptySet<Int>(), favorites.ids.value)
         composeRule.onNodeWithText("50 tracks").assertIsDisplayed()
         composeRule.onNodeWithText("Details").assertDoesNotExist()
     }
@@ -322,5 +340,8 @@ class AppNavigationTest {
     private fun back() = composeRule.onNodeWithContentDescription("Back").performClick()
 
     /** Screens ignore taps on tracks for a short time after they appear. */
-    private fun ignoreDoubleTapTime() = composeRule.mainClock.advanceTimeBy(500)
+    private fun ignoreDoubleTapTime() {
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(500)
+    }
 }

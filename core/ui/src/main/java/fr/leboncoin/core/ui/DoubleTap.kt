@@ -10,14 +10,14 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import kotlinx.coroutines.delay
 
 /**
- * True for a short time after the screen appears. The second tap of a double tap would otherwise open
- * the item that has just appeared under the finger.
+ * True for a short time after the caller appears, and each time [content] changes. The second tap of
+ * a double tap would otherwise act on the item that has just appeared under the finger.
  */
 @Composable
-fun isWithinDoubleTap(): Boolean {
+fun isWithinDoubleTap(content: Any? = null): Boolean {
     val timeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    var isWithin by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
+    var isWithin by remember(content) { mutableStateOf(true) }
+    LaunchedEffect(content) {
         delay(timeout)
         isWithin = false
     }

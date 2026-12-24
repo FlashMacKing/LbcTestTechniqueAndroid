@@ -4,7 +4,9 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -16,6 +18,7 @@ import fr.leboncoin.core.ui.ScreenMessage
 import fr.leboncoin.core.ui.TrackGrid
 import fr.leboncoin.core.ui.TrackRow
 import fr.leboncoin.core.ui.TrackRowPlaceholder
+import fr.leboncoin.core.ui.isWithinDoubleTap
 import fr.leboncoin.core.ui.withSideMargin
 import fr.leboncoin.domain.model.Track
 
@@ -59,7 +62,15 @@ internal fun FavoritesTabContent(
         }
         return
     }
-    TrackGrid(contentPadding = gridPadding, modifier = gridModifier) {
+    val state = rememberLazyGridState()
+    // The grid would follow its first track, so a favourite restored above it would stay out of view.
+    DisposableEffect(tracks) {
+        state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
+        onDispose {}
+    }
+    // After a removal, the next heart is under the finger. Only the last removal can be undone.
+    val canBeDoubleTap = isWithinDoubleTap(tracks)
+    TrackGrid(contentPadding = gridPadding, modifier = gridModifier, state = state) {
         items(items = tracks, key = Track::id) { track ->
             TrackRow(
                 title = track.title,
@@ -68,7 +79,7 @@ internal fun FavoritesTabContent(
                 thumbnailUrl = track.thumbnailUrl,
                 isFavorite = true,
                 onClick = { onTrackClick(track) },
-                onFavoriteChange = { onRemove(track.id) },
+                onFavoriteChange = { if (!canBeDoubleTap) onRemove(track.id) },
             )
         }
     }

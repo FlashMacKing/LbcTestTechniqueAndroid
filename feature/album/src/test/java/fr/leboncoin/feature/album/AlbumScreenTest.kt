@@ -1,7 +1,10 @@
 package fr.leboncoin.feature.album
 
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
@@ -16,16 +19,21 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.adevinta.spark.SparkTheme
 import fr.leboncoin.domain.model.Track
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(AndroidJUnit4::class)
 class AlbumScreenTest {
@@ -121,26 +129,41 @@ class AlbumScreenTest {
 
     @Test
     @Config(qualifiers = "w320dp-h640dp")
-    fun `the longest title of the feed is shown whole on a small phone`() {
-        val longest = "temporibus commodi et fugit doloremque reprehenderit exercitationem necessitatibus aut"
-        show(AlbumUiState.Content(listOf(tracks[0], tracks[1].copy(title = longest)), emptySet()))
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the longest title of the feed is shown whole on a small phone`() = assertLongestTitleIsWhole(fontScale = 1f)
 
-        // Taller than a row of 88 dp, because the title takes as many lines as it needs.
-        assertTrue(boundsOf(longest).run { bottom - top } > 88.dp)
+    @Test
+    @Config(qualifiers = "w320dp-h640dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the longest title is shown whole with text at 200 percent`() = assertLongestTitleIsWhole(fontScale = 2f)
+
+    /** Needs native graphics: without them, each letter is one pixel wide and no title wraps. */
+    private fun assertLongestTitleIsWhole(fontScale: Float) {
+        val longest = "temporibus commodi et fugit doloremque reprehenderit exercitationem necessitatibus aut"
+        show(AlbumUiState.Content(listOf(tracks[0].copy(title = longest)), emptySet()), fontScale)
+
+        val layouts = mutableListOf<TextLayoutResult>()
+        composeRule.onNodeWithText(longest, useUnmergedTree = true)
+            .performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        assertFalse(layouts.single().hasVisualOverflow)
+        assertTrue(layouts.single().lineCount > 2)
     }
 
     private fun boundsOf(text: String) = composeRule.onNodeWithText(text).getUnclippedBoundsInRoot()
 
-    private fun show(uiState: AlbumUiState) = composeRule.setContent {
-        SparkTheme {
-            AlbumScreen(
-                albumId = 2,
-                uiState = uiState,
-                onBack = { backCount++ },
-                onBackToAlbums = { backToAlbumsCount++ },
-                onTrackClick = { clickedTracks += it },
-                onFavoriteChange = { id, isFavorite -> favoriteChanges += id to isFavorite },
-            )
+    private fun show(uiState: AlbumUiState, fontScale: Float = 1f) = composeRule.setContent {
+        val density = Density(LocalDensity.current.density, fontScale)
+        CompositionLocalProvider(LocalDensity provides density) {
+            SparkTheme {
+                AlbumScreen(
+                    albumId = 2,
+                    uiState = uiState,
+                    onBack = { backCount++ },
+                    onBackToAlbums = { backToAlbumsCount++ },
+                    onTrackClick = { clickedTracks += it },
+                    onFavoriteChange = { id, isFavorite -> favoriteChanges += id to isFavorite },
+                )
+            }
         }
     }
 }

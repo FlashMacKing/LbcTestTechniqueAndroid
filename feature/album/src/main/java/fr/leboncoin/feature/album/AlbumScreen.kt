@@ -37,6 +37,7 @@ import fr.leboncoin.core.ui.ScreenMessage
 import fr.leboncoin.core.ui.TrackGrid
 import fr.leboncoin.core.ui.TrackRow
 import fr.leboncoin.core.ui.TrackRowPlaceholder
+import fr.leboncoin.core.ui.isWithinDoubleTap
 import fr.leboncoin.core.ui.withSideMargin
 import fr.leboncoin.domain.model.Track
 
@@ -51,13 +52,14 @@ internal fun AlbumRoute(
     viewModel: AlbumViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val canBeDoubleTap = isWithinDoubleTap()
     AlbumScreen(
         albumId = viewModel.albumId,
         uiState = uiState,
         onBack = onBack,
         onBackToAlbums = onBackToAlbums,
-        onTrackClick = onTrackClick,
-        onFavoriteChange = viewModel::setFavorite,
+        onTrackClick = { if (!canBeDoubleTap) onTrackClick(it) },
+        onFavoriteChange = { id, isFavorite -> if (!canBeDoubleTap) viewModel.setFavorite(id, isFavorite) },
         modifier = modifier,
     )
 }
