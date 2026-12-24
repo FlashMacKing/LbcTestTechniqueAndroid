@@ -5,37 +5,36 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
+import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.repository.AlbumRepository
 import fr.leboncoin.domain.repository.FavoriteRepository
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
+@OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class AlbumDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
-    albumRepository: AlbumRepository,
+    private val albumRepository: AlbumRepository,
     private val favoriteRepository: FavoriteRepository,
 ) : ViewModel() {
 
     private val id = savedStateHandle.toRoute<AlbumDetailDestination>().id
 
     val uiState: StateFlow<AlbumDetailUiState> =
-        combine(
-            albumRepository.observeAlbum(id),
-            favoriteRepository.observeFavoriteIds(),
-        ) { album, favoriteIds ->
-            if (album == null) {
-                AlbumDetailUiState.NotFound
-            } else {
-                AlbumDetailUiState.Content(album, isFavorite = id in favoriteIds)
-            }
+        albumRepository.observeAlbum(id).flatMapLatest { album ->
+            if (album == null) flowOf(AlbumDetailUiState.NotFound) else observeContent(album)
         }.stateIn(
             scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
+            // Keeps following the database behind another track, so this one never returns with an old heart.
+            started = SharingStarted.Lazily,
             initialValue = AlbumDetailUiState.Loading,
         )
 
@@ -43,7 +42,14 @@ class AlbumDetailViewModel @Inject constructor(
         viewModelScope.launch { favoriteRepository.setFavorite(id, isFavorite) }
     }
 
-    private companion object {
-        const val STOP_TIMEOUT_MILLIS = 5_000L
+    private fun observeContent(album: Album) = combine(
+        albumRepository.observeTracks(album.albumId),
+        favoriteRepository.observeFavoriteIds(),
+    ) { tracks, favoriteIds ->
+        AlbumDetailUiState.Content(
+            album = album,
+            isFavorite = id in favoriteIds,
+            otherTracks = tracks.filter { it.id != id },
+        )
     }
 }

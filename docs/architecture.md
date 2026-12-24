@@ -43,7 +43,7 @@ graph TD
 |---|---|---|
 | `:app` | Startup, the single activity, navigation between features, analytics | How data is stored or downloaded |
 | `:feature:albums` | List, search, filter, their ViewModel and state | `:data`, the detail screen |
-| `:feature:detail` | Detail screen, its ViewModel and state | `:data`, the list |
+| `:feature:detail` | Detail screen with the other tracks, its ViewModel and state | `:data`, the list |
 | `:core:ui` | The heart button and the full-page message | Everything else |
 | `:data` | Network, database, repositories, Hilt modules | The screens |
 | `:domain` | `Album` and the repository contracts, in pure Kotlin | Everything else |

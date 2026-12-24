@@ -10,5 +10,10 @@ sealed interface AlbumDetailUiState {
     /** The album is not saved, or an update removed it. */
     data object NotFound : AlbumDetailUiState
 
-    data class Content(val album: Album, val isFavorite: Boolean) : AlbumDetailUiState
+    /** [otherTracks] are the tracks of the same album, without [album] itself. */
+    data class Content(
+        val album: Album,
+        val isFavorite: Boolean,
+        val otherTracks: List<Album> = emptyList(),
+    ) : AlbumDetailUiState
 }

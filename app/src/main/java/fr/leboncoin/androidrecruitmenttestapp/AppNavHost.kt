@@ -14,14 +14,17 @@ import fr.leboncoin.feature.detail.navigateToAlbumDetail
 @Composable
 internal fun AppNavHost(onAlbumOpened: (Album) -> Unit, modifier: Modifier = Modifier) {
     val navController = rememberNavController()
+    val openAlbum: (Album) -> Unit = { album ->
+        onAlbumOpened(album)
+        navController.navigateToAlbumDetail(album.id)
+    }
 
     NavHost(navController = navController, startDestination = AlbumsDestination, modifier = modifier) {
-        albumsScreen(
-            onAlbumClick = { album ->
-                onAlbumOpened(album)
-                navController.navigateToAlbumDetail(album.id)
-            },
+        albumsScreen(onAlbumClick = openAlbum)
+        albumDetailScreen(
+            onBack = navController::popBackStack,
+            onBackToAlbums = { navController.popBackStack<AlbumsDestination>(inclusive = false) },
+            onTrackClick = openAlbum,
         )
-        albumDetailScreen(onBack = navController::popBackStack)
     }
 }

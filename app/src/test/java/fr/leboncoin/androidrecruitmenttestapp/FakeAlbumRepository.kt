@@ -2,21 +2,27 @@ package fr.leboncoin.androidrecruitmenttestapp
 
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.repository.AlbumRepository
-import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 internal class FakeAlbumRepository : AlbumRepository {
-    private val albums = List(50) { index ->
-        Album(id = index + 1, albumId = 1, title = "title ${index + 1}", imageUrl = "", thumbnailUrl = "")
-    }
+    val saved = MutableStateFlow(
+        List(50) { index ->
+            Album(id = index + 1, albumId = 1, title = "title ${index + 1}", imageUrl = "", thumbnailUrl = "")
+        }
+    )
     var refreshCount = 0
         private set
 
-    override fun observeAlbums() = flowOf(albums)
+    override fun observeAlbums() = saved
 
-    override fun observeAlbum(id: Int) = flowOf(albums.find { it.id == id })
+    override fun observeAlbum(id: Int) = saved.map { albums -> albums.find { it.id == id } }
+
+    override fun observeTracks(albumId: Int) =
+        saved.map { albums -> albums.filter { it.albumId == albumId } }
 
     override suspend fun refreshAlbums(): Result<Int> {
         refreshCount++
-        return Result.success(albums.size)
+        return Result.success(saved.value.size)
     }
 }
