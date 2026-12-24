@@ -16,4 +16,12 @@
     <string name="albums_no_favorites_title">No favourites yet</string>
     <string name="albums_no_favorites_message">Tap the heart on an album to find it here.</string>
     <string name="albums_no_favorites_action">Show all albums</string>
+    <string name="albums_search">Search albums</string>
+    <string name="albums_search_clear">Clear search</string>
+    <string name="albums_no_results_title">No results for “%1$s”</string>
+    <string name="albums_no_results_message">Check the spelling or try fewer words.</string>
+    <plurals name="albums_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
 </resources>

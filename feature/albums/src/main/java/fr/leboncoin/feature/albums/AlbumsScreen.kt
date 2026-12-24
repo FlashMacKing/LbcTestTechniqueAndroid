@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBars
@@ -18,9 +19,15 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -55,13 +62,14 @@ import com.adevinta.spark.icons.ImageOutline
 import com.adevinta.spark.icons.LikeFill
 import com.adevinta.spark.icons.LikeOutline
 import com.adevinta.spark.icons.Refresh
+import com.adevinta.spark.icons.SearchOutline
 import com.adevinta.spark.icons.SparkIcons
 import com.adevinta.spark.icons.WarningOutline
 import fr.leboncoin.core.ui.ScreenMessage
 import fr.leboncoin.domain.model.Album
 
 private val ScreenPadding = 16.dp
-private val TwoColumnsMinWidth = 600.dp
+private val WideWindowMinWidth = 600.dp
 private const val PLACEHOLDER_COUNT = 10
 
 @Composable
@@ -78,6 +86,7 @@ fun AlbumsRoute(
         onRefresh = viewModel::refresh,
         onFavoriteChange = viewModel::setFavorite,
         onOnlyFavoritesChange = viewModel::setOnlyFavorites,
+        onQueryChange = viewModel::setQuery,
         modifier = modifier,
     )
 }
@@ -90,13 +99,15 @@ internal fun AlbumsScreen(
     onRefresh: () -> Unit,
     onFavoriteChange: (id: Int, isFavorite: Boolean) -> Unit,
     onOnlyFavoritesChange: (Boolean) -> Unit,
+    onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The default insets ignore the camera cutout, which covers content in landscape.
     val insets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
     Scaffold(
         modifier = modifier,
-        contentWindowInsets = insets,
+        // The keyboard must not hide the last results.
+        contentWindowInsets = insets.union(WindowInsets.ime),
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.albums_title)) },
@@ -132,6 +143,7 @@ internal fun AlbumsScreen(
                 onRetry = onRefresh,
                 onFavoriteChange = onFavoriteChange,
                 onOnlyFavoritesChange = onOnlyFavoritesChange,
+                onQueryChange = onQueryChange,
                 contentPadding = contentPadding,
             )
         }
@@ -167,6 +179,7 @@ private fun AlbumsList(
     onRetry: () -> Unit,
     onFavoriteChange: (id: Int, isFavorite: Boolean) -> Unit,
     onOnlyFavoritesChange: (Boolean) -> Unit,
+    onQueryChange: (String) -> Unit,
     contentPadding: PaddingValues,
 ) {
     val layoutDirection = LocalLayoutDirection.current
@@ -177,17 +190,48 @@ private fun AlbumsList(
     // One state per list, so turning the filter off returns to the same position.
     val allState = rememberLazyGridState()
     val favoritesState = rememberLazyGridState()
+    val query = content.query.trim()
+    // A new state for each search, so the results start from the top.
+    val resultsState = key(query, content.onlyFavorites) { rememberLazyGridState() }
+    // The field owns its text, so a letter typed while the list is updated is never lost.
+    val searchState = rememberTextFieldState(content.query)
+    val currentOnQueryChange by rememberUpdatedState(onQueryChange)
+    LaunchedEffect(searchState) {
+        snapshotFlow { searchState.text.toString() }.collect { currentOnQueryChange(it) }
+    }
     Column(Modifier.padding(top = contentPadding.calculateTopPadding())) {
         if (content.updateFailed) {
             UpdateFailedNotice(onRetry = onRetry, modifier = sidePadding)
         }
-        ChipSelectable(
-            selected = content.onlyFavorites,
-            onClick = { onOnlyFavoritesChange(!content.onlyFavorites) },
-            text = stringResource(R.string.albums_only_favorites),
-            modifier = sidePadding.padding(vertical = 2.dp),
-            leadingIcon = if (content.onlyFavorites) SparkIcons.LikeFill else SparkIcons.LikeOutline,
-        )
+        if (isWideWindow()) {
+            Row(
+                modifier = sidePadding,
+                horizontalArrangement = Arrangement.spacedBy(ScreenPadding),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SearchField(state = searchState, modifier = Modifier.weight(1f))
+                FavoritesFilter(selected = content.onlyFavorites, onChange = onOnlyFavoritesChange)
+            }
+        } else {
+            SearchField(state = searchState, modifier = sidePadding.fillMaxWidth())
+            FavoritesFilter(
+                selected = content.onlyFavorites,
+                onChange = onOnlyFavoritesChange,
+                modifier = sidePadding.padding(vertical = 2.dp),
+            )
+        }
+        AlbumCount(content.albums.size)
+        if (content.albums.isEmpty() && query.isNotEmpty()) {
+            ScreenMessage(
+                icon = SparkIcons.SearchOutline,
+                title = stringResource(R.string.albums_no_results_title, query),
+                message = stringResource(R.string.albums_no_results_message),
+                action = stringResource(R.string.albums_search_clear),
+                onAction = { searchState.clearText() },
+                modifier = sidePadding.padding(bottom = contentPadding.calculateBottomPadding()),
+            )
+            return@Column
+        }
         if (content.albums.isEmpty()) {
             ScreenMessage(
                 icon = SparkIcons.LikeOutline,
@@ -201,7 +245,11 @@ private fun AlbumsList(
         }
         LazyVerticalGrid(
             columns = albumColumns(),
-            state = if (content.onlyFavorites) favoritesState else allState,
+            state = when {
+                query.isNotEmpty() -> resultsState
+                content.onlyFavorites -> favoritesState
+                else -> allState
+            },
             contentPadding = gridPadding(contentPadding, top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(ScreenPadding),
             verticalArrangement = Arrangement.spacedBy(ScreenPadding),
@@ -216,6 +264,17 @@ private fun AlbumsList(
             }
         }
     }
+}
+
+@Composable
+private fun FavoritesFilter(selected: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) {
+    ChipSelectable(
+        selected = selected,
+        onClick = { onChange(!selected) },
+        text = stringResource(R.string.albums_only_favorites),
+        modifier = modifier,
+        leadingIcon = if (selected) SparkIcons.LikeFill else SparkIcons.LikeOutline,
+    )
 }
 
 @Composable
@@ -270,9 +329,12 @@ private fun UpdateFailedNotice(onRetry: () -> Unit, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun albumColumns(): GridCells {
+private fun albumColumns() = GridCells.Fixed(if (isWideWindow()) 2 else 1)
+
+@Composable
+private fun isWideWindow(): Boolean {
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    return GridCells.Fixed(if (windowWidth >= TwoColumnsMinWidth) 2 else 1)
+    return windowWidth >= WideWindowMinWidth
 }
 
 /** The top inset is applied outside the grid, so that the notice sits between the bar and the grid. */
@@ -306,6 +368,12 @@ private fun AlbumsPreview() =
 private fun NoFavoritesPreview() =
     ScreenPreview(AlbumsUiState(AlbumsContent.Albums(emptyList(), updateFailed = false, onlyFavorites = true)))
 
+@Preview
+@Preview(widthDp = 800, heightDp = 360)
+@Composable
+private fun NoResultsPreview() =
+    ScreenPreview(AlbumsUiState(AlbumsContent.Albums(emptyList(), updateFailed = false, query = "xyz")))
+
 @Preview(fontScale = 1.3f)
 @Composable
 private fun UpdateFailedPreview() =
@@ -328,6 +396,7 @@ private fun ScreenPreview(uiState: AlbumsUiState) {
             onRefresh = {},
             onFavoriteChange = { _, _ -> },
             onOnlyFavoritesChange = {},
+            onQueryChange = {},
         )
     }
 }

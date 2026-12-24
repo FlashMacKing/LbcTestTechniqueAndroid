@@ -4,9 +4,12 @@ import androidx.lifecycle.SavedStateHandle
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.repository.AlbumRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -34,7 +37,7 @@ class AlbumsViewModelTest {
     fun `shows loading and a running refresh before the database answers`() = runTest {
         repository.saved.value = albums
 
-        val viewModel = AlbumsViewModel(repository, favorites, savedState)
+        val viewModel = AlbumsViewModel(repository, favorites, savedState, Dispatchers.Main)
 
         assertEquals(AlbumsUiState(AlbumsContent.Loading, isRefreshing = true), viewModel.uiState.value)
     }
@@ -176,9 +179,64 @@ class AlbumsViewModelTest {
     }
 
     @Test
+    fun `a search finds the titles that contain every word, in any order and case`() = runTest {
+        val titles = listOf("qui est esse", "est quidem", "esse", "QUI non EST")
+        repository.saved.value = titles.mapIndexed { index, title -> albums.first().copy(id = index, title = title) }
+        val viewModel = observedViewModel()
+
+        viewModel.setQuery("  est   Qui ")
+        assertEquals(listOf("qui est esse", "est quidem", "QUI non EST"), viewModel.shownTitles())
+        assertEquals("  est   Qui ", viewModel.shownAlbums().query)
+
+        viewModel.setQuery("missing")
+        assertEquals(emptyList<String>(), viewModel.shownTitles())
+
+        viewModel.setQuery(" \t ")
+        assertEquals(titles, viewModel.shownTitles())
+    }
+
+    @Test
+    fun `a search looks only at favourites when the filter is on`() = runTest {
+        val second = albums.first().copy(id = 2)
+        val third = albums.first().copy(id = 3, title = "a b")
+        repository.saved.value = albums + second + third
+        favorites.ids.value = setOf(2, 3)
+        val viewModel = observedViewModel()
+
+        viewModel.setQuery("t")
+        viewModel.setOnlyFavorites(true)
+
+        assertEquals(listOf(second), viewModel.shownAlbums().albums)
+    }
+
+    @Test
+    fun `the albums are filtered on the given dispatcher, not on the main thread`() = runTest {
+        repository.saved.value = albums
+        val viewModel = observedViewModel(StandardTestDispatcher(testScheduler))
+        runCurrent()
+
+        viewModel.setQuery("missing")
+        assertEquals(albums, viewModel.shownAlbums().albums)
+
+        runCurrent()
+        assertEquals(emptyList<Album>(), viewModel.shownAlbums().albums)
+    }
+
+    @Test
+    fun `the search is restored after process death`() = runTest {
+        repository.saved.value = albums
+        observedViewModel().setQuery("missing")
+
+        val restored = observedViewModel()
+
+        assertEquals("missing", restored.shownAlbums().query)
+        assertEquals(emptyList<Album>(), restored.shownAlbums().albums)
+    }
+
+    @Test
     fun `a favourite changed during a long visit to the details is already up to date on return`() = runTest {
         repository.saved.value = albums
-        val viewModel = AlbumsViewModel(repository, favorites, savedState)
+        val viewModel = AlbumsViewModel(repository, favorites, savedState, Dispatchers.Main)
         val list = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         list.cancel()
         advanceTimeBy(60_000)
@@ -191,11 +249,14 @@ class AlbumsViewModelTest {
 
     private fun AlbumsViewModel.shownAlbums() = uiState.value.content as AlbumsContent.Albums
 
+    private fun AlbumsViewModel.shownTitles() = shownAlbums().albums.map(Album::title)
+
     private fun loaded(updateFailed: Boolean) = AlbumsUiState(AlbumsContent.Albums(albums, updateFailed))
 
-    private fun TestScope.observedViewModel() = AlbumsViewModel(repository, favorites, savedState).also { viewModel ->
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-    }
+    private fun TestScope.observedViewModel(filterDispatcher: CoroutineDispatcher = Dispatchers.Main) =
+        AlbumsViewModel(repository, favorites, savedState, filterDispatcher).also { viewModel ->
+            backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+        }
 
     private class FakeAlbumRepository : AlbumRepository {
         val saved = MutableStateFlow(emptyList<Album>())

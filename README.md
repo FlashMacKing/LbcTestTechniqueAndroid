@@ -17,10 +17,11 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 | Two columns on wide screens | Done |
 | Detail screen, also available offline | Done |
 | Favourites on both screens, with a filter | Done |
+| Search by title, also offline and among favourites | Done |
 
-| Albums | Only favourites | Details | Update failed | Nothing saved |
-|---|---|---|---|---|
-| <img src="docs/screenshots/favorites/list.png" width="150" alt="List of albums with hearts"> | <img src="docs/screenshots/favorites/filter.png" width="150" alt="List filtered to the favourites"> | <img src="docs/screenshots/favorites/detail.png" width="150" alt="Large image, title and numbers of one album, with a filled heart"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="150" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="150" alt="Error message with a Try again button"> |
+| Albums | Search | Only favourites | Details | Update failed | Nothing saved |
+|---|---|---|---|---|---|
+| <img src="docs/screenshots/search/list.png" width="150" alt="List of albums with hearts and a search field"> | <img src="docs/screenshots/search/results.png" width="150" alt="Albums whose title contains both typed words"> | <img src="docs/screenshots/favorites/filter.png" width="150" alt="List filtered to the favourites"> | <img src="docs/screenshots/favorites/detail.png" width="150" alt="Large image, title and numbers of one album, with a filled heart"> | <img src="docs/screenshots/offline-albums/update-failed.png" width="150" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/offline-albums/error.png" width="150" alt="Error message with a Try again button"> |
 
 ## Run it
 
@@ -117,6 +118,7 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 | Navigation Compose | One activity, and Android restores the open screen | One more library |
 | Hilt | Replaces hand-written containers, with errors found at compile time | Generated code adds build time |
 | Favourites in their own table | An album update cannot erase them, and a tap does not reload the albums | Each ViewModel combines two sources |
+| Search in the list already in memory | Results follow each letter, offline, with no new query or index. It runs outside the main thread | To revisit with a database text search if the list grows a lot |
 | Room as the source of truth | Albums stay available offline, with one path from data to screen | A database schema to maintain |
 | Separate network, database and domain models | A feed or schema change stays inside `:data` | Small mappers to maintain |
 | Retrofit and Kotlin Serialization | Already in the project, suited to coroutines and Kotlin | None added |
