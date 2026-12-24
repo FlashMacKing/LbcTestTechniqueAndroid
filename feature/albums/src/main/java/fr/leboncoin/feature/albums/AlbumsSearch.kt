@@ -3,6 +3,7 @@ package fr.leboncoin.feature.albums
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
@@ -10,6 +11,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -19,6 +21,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.adevinta.spark.ExperimentalSparkApi
 import com.adevinta.spark.components.textfields.TextField
 import com.adevinta.spark.icons.Close
@@ -32,9 +35,11 @@ private const val MAX_QUERY_LENGTH = 200
 @Composable
 internal fun SearchField(state: TextFieldState, modifier: Modifier = Modifier) {
     val keyboard = LocalSoftwareKeyboardController.current
+    // Spark leaves a fixed 8 dp for the label above the border, so large text needs more.
+    val extraLabelSpace = with(LocalDensity.current) { (8.sp.toDp() - 8.dp).coerceAtLeast(0.dp) }
     TextField(
         state = state,
-        modifier = modifier,
+        modifier = modifier.padding(top = extraLabelSpace),
         // Not a placeholder: Spark shows one only while the field has the focus.
         label = stringResource(R.string.albums_search),
         leadingContent = { TextFieldIcon(icon = SparkIcons.SearchOutline, contentDescription = null) },
