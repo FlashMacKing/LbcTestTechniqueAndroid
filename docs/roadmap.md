@@ -20,7 +20,7 @@ graph LR
 |---|---|---|---|
 | **French** | The app in the language of the phone | A second set of texts, checked with large text because French is longer | Small |
 | **TalkBack** | People who cannot see the screen can use every feature | A full test with TalkBack, then fixes | Medium |
-| **Older and real phones** | The app works on Android 7 as promised | Tests on API 24 and on a real phone. So far, only an emulator with Android 14 | Medium |
+| **Older phones** | The app works on Android 7 as promised | Tests on API 24. So far, the app was used on a real phone and on an emulator with Android 14 | Medium |
 | **Updates that do not get stuck** | One broken track no longer blocks all new albums | Skip and count the broken ones. Crash reports, so that the team learns about problems | Medium |
 
 **Why first:** the next features are worth little to someone who cannot read the app or whose app fails.
@@ -75,7 +75,3 @@ graph LR
 | **Download only the changes** | Needs a server that lists them, and the `ETag` already avoids useless downloads ([decision](adr/0005-download-the-feed-only-when-it-changed.md)) | A much larger feed, or one that changes many times a day |
 | **Bottom bar** | Two tabs show the only two places to go | A third main section |
 | **Sort albums by artist or date** | The feed has neither | A richer feed |
-
-## If I had one more week
-
-French, sharing, the broken track, and a test on a real phone. The first two are quick and visible, and the others make sure that the app can be trusted.
