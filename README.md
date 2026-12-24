@@ -18,6 +18,7 @@ A native Android app that displays albums from a remote JSON feed. It is my solu
 | Detail screen, also available offline | Done |
 | Favourites on both screens, with a filter | Done |
 | Search by title, also offline and among favourites | Done |
+| Other tracks of the same album in the details | Done |
 
 | Albums | Search | Only favourites | Details | Update failed | Nothing saved |
 |---|---|---|---|---|---|
