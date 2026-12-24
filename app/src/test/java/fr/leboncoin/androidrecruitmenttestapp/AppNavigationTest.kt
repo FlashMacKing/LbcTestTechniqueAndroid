@@ -8,6 +8,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -84,6 +85,43 @@ class AppNavigationTest {
         composeRule.onNodeWithText("title 1").assertIsDisplayed()
         composeRule.onNodeWithText("Details").assertDoesNotExist()
         assertEquals(1, fakeRepository.refreshCount)
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `a track opened from another one goes back to it, also after the activity is recreated`() {
+        composeRule.onNodeWithText("title 2").performClick()
+        composeRule.onNodeWithContentDescription("title 3").performClick()
+        composeRule.onNodeWithText("title 3").assertIsDisplayed()
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.onNodeWithText("title 3").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+
+        composeRule.onNodeWithText("Details").assertIsDisplayed()
+        composeRule.onNodeWithText("title 2").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithText("Details").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `a double tap on a track opens one screen, not the track that appears under the finger`() {
+        composeRule.onNodeWithText("title 2").performClick()
+        composeRule.onNodeWithText("Details").assertIsDisplayed()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithContentDescription("title 3").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(200)
+
+        // Both screens are visible during the animation, and both show this track.
+        val tracks = composeRule.onAllNodesWithContentDescription("title 5").fetchSemanticsNodes()
+        assertEquals(2, tracks.size)
+        composeRule.runOnUiThread { tracks.forEach { it.config[SemanticsActions.OnClick].action?.invoke() } }
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.onNodeWithText("title 3").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Back").performClick()
+        composeRule.onNodeWithText("title 2").assertIsDisplayed()
     }
 
     @Test

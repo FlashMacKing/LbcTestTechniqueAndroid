@@ -15,6 +15,9 @@ internal interface AlbumDao {
     @Query("SELECT * FROM albums WHERE id = :id")
     fun observeById(id: Int): Flow<AlbumEntity?>
 
+    @Query("SELECT * FROM albums WHERE albumId = :albumId ORDER BY id")
+    fun observeByAlbumId(albumId: Int): Flow<List<AlbumEntity>>
+
     @Insert
     suspend fun insertAll(albums: List<AlbumEntity>)
 

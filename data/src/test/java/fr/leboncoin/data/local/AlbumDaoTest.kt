@@ -64,6 +64,14 @@ class AlbumDaoTest {
         assertEquals(null, dao.observeById(3).first())
     }
 
+    @Test
+    fun `finds the tracks of one album, ordered by id`() = runTest {
+        dao.replaceAll(listOf(album(3), album(2).copy(albumId = 2), album(1)))
+
+        assertEquals(listOf(album(1), album(3)), dao.observeByAlbumId(1).first())
+        assertEquals(emptyList<AlbumEntity>(), dao.observeByAlbumId(3).first())
+    }
+
     private fun album(id: Int, title: String = "title") =
         AlbumEntity(id = id, albumId = 1, title = title, imageUrl = "large", thumbnailUrl = "small")
 }

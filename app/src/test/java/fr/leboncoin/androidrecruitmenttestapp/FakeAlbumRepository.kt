@@ -15,6 +15,8 @@ internal class FakeAlbumRepository : AlbumRepository {
 
     override fun observeAlbum(id: Int) = flowOf(albums.find { it.id == id })
 
+    override fun observeTracks(albumId: Int) = flowOf(albums.filter { it.albumId == albumId })
+
     override suspend fun refreshAlbums(): Result<Int> {
         refreshCount++
         return Result.success(albums.size)

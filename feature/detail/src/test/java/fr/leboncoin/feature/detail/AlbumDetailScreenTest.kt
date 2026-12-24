@@ -6,15 +6,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -48,6 +51,8 @@ class AlbumDetailScreenTest {
     private val album = Album(id = 7, albumId = 3, title = "title", imageUrl = "large", thumbnailUrl = "small")
     private val availableImages = mutableSetOf("large", "small")
     private var backCount = 0
+    private val clickedTracks = mutableListOf<Album>()
+    private val tracks = List(50) { album.copy(id = it + 1, title = "track ${it + 1}") }
 
     @Before
     fun setUp() = SingletonImageLoader.setUnsafe(
@@ -139,6 +144,7 @@ class AlbumDetailScreenTest {
                     uiState = AlbumDetailUiState.Content(album, isFavorite),
                     onBack = {},
                     onFavoriteChange = { isFavorite = it },
+                    onTrackClick = {},
                 )
             }
         }
@@ -183,6 +189,72 @@ class AlbumDetailScreenTest {
         assertTrue(title.top < 200.dp)
     }
 
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `the other tracks start at the next one, and open when they are tapped`() {
+        showWithTracks(openId = 7)
+
+        composeRule.onNodeWithText("More from this album").assertIsDisplayed()
+            .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        assertEquals(16.dp, composeRule.onNodeWithContentDescription("track 8").getUnclippedBoundsInRoot().left)
+        composeRule.onNodeWithContentDescription("track 7").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("track 8").performClick()
+
+        assertEquals(listOf(tracks[7]), clickedTracks)
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `the row reaches every other track`() {
+        showWithTracks(openId = 7)
+        val row = composeRule.onNode(hasScrollToIndexAction())
+
+        row.performScrollToIndex(0)
+        composeRule.onNodeWithContentDescription("track 1").assertIsDisplayed()
+        row.performScrollToIndex(48)
+        composeRule.onNodeWithContentDescription("track 50").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `the last track has no next one, so the row starts at the first`() {
+        showWithTracks(openId = 50)
+
+        composeRule.onNodeWithContentDescription("track 1").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `a track without its image can still be opened`() {
+        availableImages.clear()
+        showWithTracks(openId = 7)
+
+        composeRule.onNodeWithContentDescription("track 8").performClick()
+
+        assertEquals(listOf(tracks[7]), clickedTracks)
+    }
+
+    @Test
+    fun `an album with one track has no row`() {
+        show(AlbumDetailUiState.Content(album, isFavorite = false))
+
+        composeRule.onNodeWithText("More from this album").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h400dp")
+    fun `wide screens put the other tracks beside the image`() {
+        showWithTracks(openId = 7)
+
+        val heading = composeRule.onNodeWithText("More from this album").assertIsDisplayed().getUnclippedBoundsInRoot()
+        assertEquals(composeRule.onNodeWithText("track 7").getUnclippedBoundsInRoot().left, heading.left)
+    }
+
+    private fun showWithTracks(openId: Int) {
+        val (open, others) = tracks.partition { it.id == openId }
+        show(AlbumDetailUiState.Content(open.single(), isFavorite = false, otherTracks = others))
+    }
+
     private val isPoliteLiveRegion =
         SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
 
@@ -192,6 +264,7 @@ class AlbumDetailScreenTest {
                 uiState = uiState,
                 onBack = { backCount++ },
                 onFavoriteChange = {},
+                onTrackClick = { clickedTracks += it },
             )
         }
     }

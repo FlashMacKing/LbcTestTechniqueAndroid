@@ -267,6 +267,8 @@ class AlbumsViewModelTest {
 
         override fun observeAlbum(id: Int) = throw NotImplementedError("The list does not read one album")
 
+        override fun observeTracks(albumId: Int) = throw NotImplementedError("The list does not read one album")
+
         override suspend fun refreshAlbums(): Result<Int> {
             refreshCount++
             pending = CompletableDeferred()

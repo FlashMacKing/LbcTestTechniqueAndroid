@@ -26,7 +26,7 @@ class AlbumDetailViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     private val favorites = FakeFavoriteRepository()
-    private val repository = FakeAlbumRepository(listOf(album(1), album(2)))
+    private val repository = FakeAlbumRepository(listOf(album(1).copy(albumId = 9), album(2)))
 
     @Test
     fun `shows loading until the album is read`() = runTest {
@@ -69,6 +69,18 @@ class AlbumDetailViewModelTest {
         assertEquals(AlbumDetailUiState.Content(album(2), isFavorite = false), viewModel.uiState.value)
     }
 
+    @Test
+    fun `shows the other tracks of the same album`() = runTest {
+        repository.saved.value = listOf(album(1), album(2), album(3), album(4).copy(albumId = 2))
+        val viewModel = observedViewModel(id = 2)
+        assertEquals(listOf(album(1), album(3)), viewModel.otherTracks())
+
+        repository.saved.value = listOf(album(2), album(3, title = "new"))
+        assertEquals(listOf(album(3, title = "new")), viewModel.otherTracks())
+    }
+
+    private fun AlbumDetailViewModel.otherTracks() = (uiState.value as AlbumDetailUiState.Content).otherTracks
+
     private fun TestScope.observedViewModel(id: Int) =
         AlbumDetailViewModel(SavedStateHandle(mapOf("id" to id)), repository, favorites).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
@@ -83,6 +95,9 @@ class AlbumDetailViewModelTest {
         override fun observeAlbums() = saved
 
         override fun observeAlbum(id: Int): Flow<Album?> = saved.map { albums -> albums.find { it.id == id } }
+
+        override fun observeTracks(albumId: Int): Flow<List<Album>> =
+            saved.map { albums -> albums.filter { it.albumId == albumId } }
 
         override suspend fun refreshAlbums() = throw NotImplementedError("The detail screen never refreshes")
     }

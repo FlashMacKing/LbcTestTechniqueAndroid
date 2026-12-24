@@ -42,6 +42,14 @@ class DefaultAlbumRepositoryTest {
     }
 
     @Test
+    fun `observes the tracks of one album`() = runTest {
+        val repository = repository { listOf(dto(7), dto(8), dto(9).copy(albumId = 3)) }
+        repository.refreshAlbums()
+
+        assertEquals(listOf(album(7), album(8)), repository.observeTracks(albumId = 2).first())
+    }
+
+    @Test
     fun `a failed refresh returns the error and keeps the saved albums`() = runTest {
         val error = IOException("offline")
         repository { listOf(dto(1)) }.refreshAlbums()
@@ -81,6 +89,9 @@ class DefaultAlbumRepositoryTest {
         override fun observeAll() = albums
 
         override fun observeById(id: Int) = albums.map { saved -> saved.find { it.id == id } }
+
+        override fun observeByAlbumId(albumId: Int) =
+            albums.map { saved -> saved.filter { it.albumId == albumId } }
 
         override suspend fun insertAll(albums: List<AlbumEntity>) {
             this.albums.value += albums

@@ -11,6 +11,9 @@ interface AlbumRepository {
     /** One saved album, or null when it is not saved. Emits again when it changes. */
     fun observeAlbum(id: Int): Flow<Album?>
 
+    /** Saved tracks of one album, ordered by id. Emits again after each change. */
+    fun observeTracks(albumId: Int): Flow<List<Album>>
+
     /**
      * Replaces the saved albums with the latest ones.
      *

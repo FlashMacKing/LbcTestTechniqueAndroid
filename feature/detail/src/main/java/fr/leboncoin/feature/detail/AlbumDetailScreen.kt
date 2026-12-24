@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -60,6 +61,7 @@ private val MinImageSize = 160.dp
 @Composable
 internal fun AlbumDetailRoute(
     onBack: () -> Unit,
+    onTrackClick: (Album) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: AlbumDetailViewModel = hiltViewModel(),
 ) {
@@ -69,6 +71,7 @@ internal fun AlbumDetailRoute(
         uiState = uiState,
         onBack = onBack,
         onFavoriteChange = viewModel::setFavorite,
+        onTrackClick = onTrackClick,
         modifier = modifier,
     )
 }
@@ -79,6 +82,7 @@ internal fun AlbumDetailScreen(
     uiState: AlbumDetailUiState,
     onBack: () -> Unit,
     onFavoriteChange: (Boolean) -> Unit,
+    onTrackClick: (Album) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The default insets ignore the camera cutout, which covers content in landscape.
@@ -120,14 +124,19 @@ internal fun AlbumDetailScreen(
                 onAction = onBack,
                 modifier = contentModifier,
             )
-            is AlbumDetailUiState.Content -> AlbumContent(uiState.album, contentModifier)
+            is AlbumDetailUiState.Content -> AlbumContent(uiState, onTrackClick, contentModifier)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AlbumContent(album: Album, modifier: Modifier = Modifier) {
+private fun AlbumContent(
+    content: AlbumDetailUiState.Content,
+    onTrackClick: (Album) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val album = content.album
     ImageAndText(
         modifier = modifier,
         image = { AlbumImage(album.imageUrl, album.thumbnailUrl, it) },
@@ -139,6 +148,17 @@ private fun AlbumContent(album: Album, modifier: Modifier = Modifier) {
             ) {
                 TagTinted(text = stringResource(R.string.detail_album_number, album.albumId))
                 TagTinted(text = stringResource(R.string.detail_track_number, album.id))
+            }
+        },
+        belowText = { padding ->
+            if (content.otherTracks.isNotEmpty()) {
+                OtherTracks(
+                    openId = album.id,
+                    tracks = content.otherTracks,
+                    onTrackClick = onTrackClick,
+                    contentPadding = padding,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
         },
     )
@@ -170,38 +190,52 @@ private fun LoadingAlbum(modifier: Modifier = Modifier) {
     )
 }
 
-/** Stacks the image and the text, or puts them side by side on wide screens. */
+/**
+ * Stacks the image and the text, or puts them side by side on wide screens.
+ *
+ * [belowText] can use the whole width up to the edge of the screen. It receives the side padding to apply.
+ */
 @Composable
 private fun ImageAndText(
     image: @Composable (Modifier) -> Unit,
     text: @Composable ColumnScope.() -> Unit,
     modifier: Modifier = Modifier,
+    belowText: @Composable (PaddingValues) -> Unit = {},
 ) {
     val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
     BoxWithConstraints(modifier.fillMaxSize()) {
         val scrollModifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(ScreenPadding)
+            .padding(vertical = ScreenPadding)
         if (windowWidth >= SideBySideMinWidth) {
             // As large as possible while the whole image stays visible.
             val imageSize = minOf(maxWidth / 2, maxHeight - ScreenPadding * 2).coerceAtLeast(MinImageSize)
-            Row(scrollModifier, horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Row(scrollModifier.padding(start = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 image(Modifier.size(imageSize))
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    content = text,
-                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(
+                        modifier = Modifier.padding(end = ScreenPadding),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        content = text,
+                    )
+                    belowText(PaddingValues(end = ScreenPadding))
+                }
             }
         } else {
             Column(scrollModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                image(
-                    Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(1f)
-                )
-                text()
+                Column(
+                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    image(
+                        Modifier
+                            .fillMaxWidth()
+                            .aspectRatio(1f)
+                    )
+                    text()
+                }
+                belowText(PaddingValues(horizontal = ScreenPadding))
             }
         }
     }
@@ -219,7 +253,13 @@ private val previewAlbum = Album(
 @Preview(widthDp = 800, heightDp = 360)
 @Preview(fontScale = 1.3f)
 @Composable
-private fun ContentPreview() = ScreenPreview(AlbumDetailUiState.Content(previewAlbum, isFavorite = true))
+private fun ContentPreview() = ScreenPreview(
+    AlbumDetailUiState.Content(
+        album = previewAlbum,
+        isFavorite = true,
+        otherTracks = List(5) { previewAlbum.copy(id = it + 2) },
+    )
+)
 
 @Preview
 @Composable
@@ -231,5 +271,5 @@ private fun NotFoundPreview() = ScreenPreview(AlbumDetailUiState.NotFound)
 
 @Composable
 private fun ScreenPreview(uiState: AlbumDetailUiState) {
-    SparkTheme { AlbumDetailScreen(uiState = uiState, onBack = {}, onFavoriteChange = {}) }
+    SparkTheme { AlbumDetailScreen(uiState = uiState, onBack = {}, onFavoriteChange = {}, onTrackClick = {}) }
 }
