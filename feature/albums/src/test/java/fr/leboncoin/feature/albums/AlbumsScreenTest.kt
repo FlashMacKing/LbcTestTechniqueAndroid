@@ -188,7 +188,7 @@ class AlbumsScreenTest {
         composeRule.onNodeWithText("Favourites").performClick()
 
         composeRule.onNodeWithText("No favourites yet").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Loading favourites").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Loading favourites").assertIsDisplayed().assert(isPoliteLiveRegion)
     }
 
     @Test
@@ -479,7 +479,7 @@ class AlbumsScreenTest {
     fun `an error and an empty feed offer to try again, without a search field`() {
         albumsState = AlbumsUiState(AlbumsContent.Error)
         show()
-        composeRule.onNodeWithText("Couldn't load albums").assertIsDisplayed()
+        composeRule.onNodeWithText("Couldn't load albums").assertIsDisplayed().assert(isPoliteLiveRegion)
         composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
         composeRule.onNodeWithText("Try again").performClick()
 

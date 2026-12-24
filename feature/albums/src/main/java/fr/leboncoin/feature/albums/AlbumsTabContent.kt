@@ -145,6 +145,8 @@ private fun AlbumsOrResults(
             action = stringResource(R.string.albums_search_clear),
             onAction = { searchState.clearText() },
             modifier = Modifier.padding(contentPadding),
+            // ResultCount already says that there are 0 tracks.
+            announced = false,
         )
         // A new position for each search, so the results start from the top.
         else -> key(search.query) {
