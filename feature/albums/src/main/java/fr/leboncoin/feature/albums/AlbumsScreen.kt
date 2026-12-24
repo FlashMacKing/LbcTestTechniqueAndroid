@@ -33,6 +33,7 @@ import com.adevinta.spark.components.snackbars.SnackbarHost
 import com.adevinta.spark.components.snackbars.SnackbarHostState
 import com.adevinta.spark.components.tab.Tab
 import com.adevinta.spark.components.tab.TabGroup
+import fr.leboncoin.core.ui.isWithinDoubleTap
 import fr.leboncoin.domain.model.Album
 import fr.leboncoin.domain.model.Track
 
@@ -85,6 +86,8 @@ internal fun AlbumsScreen(
     modifier: Modifier = Modifier,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(AlbumsTab.Albums) }
+    // The second tap of a double tap must not act on what has just moved under the finger.
+    val canBeDoubleTap = isWithinDoubleTap(listOf(selectedTab, albums.content.layout(), favorites))
     // Keeps the position and the search text of the tab that is not shown.
     val tabStates = rememberSaveableStateHolder()
     // The default insets ignore the camera cutout, which covers content in landscape.
@@ -109,17 +112,17 @@ internal fun AlbumsScreen(
             when (selectedTab) {
                 AlbumsTab.Albums -> AlbumsTabContent(
                     uiState = albums,
-                    onAlbumClick = onAlbumClick,
-                    onTrackClick = onTrackClick,
+                    onAlbumClick = { if (!canBeDoubleTap) onAlbumClick(it) },
+                    onTrackClick = { if (!canBeDoubleTap) onTrackClick(it) },
                     onRefresh = onRefresh,
                     onQueryChange = onQueryChange,
-                    onFavoriteChange = onFavoriteChange,
+                    onFavoriteChange = { id, isFavorite -> if (!canBeDoubleTap) onFavoriteChange(id, isFavorite) },
                     contentPadding = contentPadding,
                 )
                 AlbumsTab.Favorites -> FavoritesTabContent(
                     tracks = favorites.tracks,
-                    onTrackClick = onTrackClick,
-                    onRemove = onRemoveFavorite,
+                    onTrackClick = { if (!canBeDoubleTap) onTrackClick(it) },
+                    onRemove = { if (!canBeDoubleTap) onRemoveFavorite(it) },
                     onBrowseAlbums = { selectedTab = AlbumsTab.Albums },
                     contentPadding = contentPadding,
                 )
@@ -127,6 +130,10 @@ internal fun AlbumsScreen(
         }
     }
 }
+
+/** Changes when other items take the place of the ones on the screen. */
+private fun AlbumsContent.layout(): Any =
+    if (this is AlbumsContent.Loaded) Pair(updateFailed, search == null) else this
 
 @Composable
 private fun Tabs(

@@ -18,7 +18,6 @@ import fr.leboncoin.core.ui.ScreenMessage
 import fr.leboncoin.core.ui.TrackGrid
 import fr.leboncoin.core.ui.TrackRow
 import fr.leboncoin.core.ui.TrackRowPlaceholder
-import fr.leboncoin.core.ui.isWithinDoubleTap
 import fr.leboncoin.core.ui.withSideMargin
 import fr.leboncoin.domain.model.Track
 
@@ -68,8 +67,6 @@ internal fun FavoritesTabContent(
         state.requestScrollToItem(state.firstVisibleItemIndex, state.firstVisibleItemScrollOffset)
         onDispose {}
     }
-    // After a removal, the next heart is under the finger. Only the last removal can be undone.
-    val canBeDoubleTap = isWithinDoubleTap(tracks)
     TrackGrid(contentPadding = gridPadding, modifier = gridModifier, state = state) {
         items(items = tracks, key = Track::id) { track ->
             TrackRow(
@@ -79,7 +76,7 @@ internal fun FavoritesTabContent(
                 thumbnailUrl = track.thumbnailUrl,
                 isFavorite = true,
                 onClick = { onTrackClick(track) },
-                onFavoriteChange = { if (!canBeDoubleTap) onRemove(track.id) },
+                onFavoriteChange = { onRemove(track.id) },
             )
         }
     }

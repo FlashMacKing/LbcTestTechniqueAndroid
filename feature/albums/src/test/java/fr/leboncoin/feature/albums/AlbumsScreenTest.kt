@@ -36,6 +36,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
@@ -78,6 +79,7 @@ class AlbumsScreenTest {
     @Test
     fun `shows every album, and opens the one that is tapped`() {
         show()
+        ignoreDoubleTapTime()
 
         composeRule.onNodeWithText("Album #2")
             .assert(hasText("50 tracks"))
@@ -236,6 +238,73 @@ class AlbumsScreenTest {
         assertEquals(listOf(1, 2), removedFavorites)
     }
 
+    @Test
+    fun `a double tap on Browse albums does not open an album`() {
+        show()
+        composeRule.onNodeWithText("Favourites").performClick()
+
+        assertSecondTapIsIgnored { composeRule.onNodeWithText("Browse albums").performClick() }
+    }
+
+    @Test
+    fun `a double tap on Clear search does not open an album`() {
+        show()
+        showResults(emptyList(), query = "xyz")
+
+        assertSecondTapIsIgnored {
+            composeRule.onNodeWithText("Clear search").performClick()
+            albumsState = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed = false))
+        }
+    }
+
+    @Test
+    fun `a double tap on Undo does not open the album behind the message`() {
+        favoritesState = FavoritesUiState(emptyList(), removedId = 1)
+        show()
+
+        assertSecondTapIsIgnored {
+            composeRule.onNodeWithText("Undo").performClick()
+            favoritesState = FavoritesUiState(tracks.take(1))
+        }
+    }
+
+    @Test
+    fun `a double tap on Try again does not open an album`() {
+        albumsState = AlbumsUiState(AlbumsContent.Error)
+        show()
+
+        assertSecondTapIsIgnored {
+            composeRule.onNodeWithText("Try again").performClick()
+            albumsState = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed = false))
+        }
+    }
+
+    @Test
+    fun `a double tap on Retry does not open the album that moves under the finger`() {
+        albumsState = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed = true))
+        show()
+
+        assertSecondTapIsIgnored {
+            composeRule.onNodeWithText("Retry").performClick()
+            albumsState = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed = false))
+        }
+    }
+
+    /** [firstTap] brings an album under the finger. */
+    private fun assertSecondTapIsIgnored(firstTap: () -> Unit) {
+        ignoreDoubleTapTime()
+        composeRule.mainClock.autoAdvance = false
+
+        firstTap()
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithText("Album #1").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(emptyList<Album>(), clickedAlbums)
+
+        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.onNodeWithText("Album #1").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf(albums[0]), clickedAlbums)
+    }
+
     /** The same process keeps enum hashes, so only a device proves the return after a real process death. */
     @Test
     fun `the search text returns when the albums are read again after a restore`() {
@@ -290,6 +359,7 @@ class AlbumsScreenTest {
     fun `the results replace the albums, with their number`() {
         show()
         showResults(tracks, favoriteIds = setOf(1))
+        ignoreDoubleTapTime()
 
         composeRule.onNodeWithText("Album #1").assertDoesNotExist()
         composeRule.onNodeWithContentDescription("50 tracks").assertIsDisplayed().assert(isPoliteLiveRegion)
