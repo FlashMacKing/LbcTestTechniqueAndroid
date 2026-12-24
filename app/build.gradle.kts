@@ -30,9 +30,9 @@ android {
         if (releaseKeystore != null) {
             create("release") {
                 storeFile = file(releaseKeystore)
-                storePassword = providers.gradleProperty("releaseKeystorePassword").get()
-                keyAlias = providers.gradleProperty("releaseKeyAlias").get()
-                keyPassword = providers.gradleProperty("releaseKeyPassword").get()
+                storePassword = providers.gradleProperty("releaseKeystorePassword").orNull
+                keyAlias = providers.gradleProperty("releaseKeyAlias").orNull
+                keyPassword = providers.gradleProperty("releaseKeyPassword").orNull
             }
         }
     }
