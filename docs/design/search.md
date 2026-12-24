@@ -38,8 +38,8 @@ Loading, error and empty feed show no search field, because there is nothing to 
 
 ## Accessibility
 
-- The field and its clear button have labels.
-- The number of results is announced politely.
+- The field shows its label "Search albums" at all times, and its clear button is labelled.
+- The number of results is announced politely, from a line that is not visible.
 - All touch targets are at least 48 dp.
 
 ## Acceptance criteria

@@ -116,7 +116,7 @@ The reasons are in the decision records: [Room as the source of truth](docs/adr/
 | Navigation Compose | One activity, and Android restores the open screen | One more library |
 | Hilt | Replaces hand-written containers, with errors found at compile time | Generated code adds build time |
 | Favourites in their own table | An album update cannot erase them, and a tap does not reload the albums | Each ViewModel combines two sources |
-| Search in the list already in memory | Results follow each letter, offline, with no new query or index | To revisit with a database text search if the list grows a lot |
+| Search in the list already in memory | Results follow each letter, offline, with no new query or index. It runs outside the main thread | To revisit with a database text search if the list grows a lot |
 | Room as the source of truth | Albums stay available offline, with one path from data to screen | A database schema to maintain |
 | Separate network, database and domain models | A feed or schema change stays inside `:data` | Small mappers to maintain |
 | Retrofit and Kotlin Serialization | Already in the project, suited to coroutines and Kotlin | None added |
