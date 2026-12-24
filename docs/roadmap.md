@@ -1,70 +1,93 @@
 # Roadmap
 
-Four versions, each built around what the user can newly do. The technical work is attached to the feature that needs it, so nothing is improved "just in case". Nothing on this page is built yet: the [README](../README.md) describes the app of today.
+What the app could become, one version at a time. Nothing on this page is built yet: the [README](../README.md) describes the app of today.
 
 ```mermaid
 graph LR
-    now(["Today<br/>1.0"]) --> v1["1.1 For everyone<br/>French, older phones, crash reports"]
-    v1 --> v2["1.2 My favourites<br/>sort, search, share"]
-    v2 --> v3["1.3 Discover<br/>new albums, swipe"]
-    v3 --> v4["2.0 Everywhere<br/>account, all devices"]
+    now(["Today, 1.0<br/>Browse, search,<br/>keep favourites"]) --> v1["1.1<br/>Everyone can<br/>use it"]
+    v1 --> v2["1.2<br/>Favourites are<br/>easy to manage"]
+    v2 --> v3["1.3<br/>There is a reason<br/>to come back"]
+    v3 --> v4["2.0<br/>It works on<br/>all my devices"]
 ```
 
-**Size:** small is up to a day, medium is a few days, large is more than a week. These are first estimates.
+| Version | Goal | Features | Effort |
+|---|---|---|---|
+| [**1.1 For everyone**](#11-for-everyone) | No one is left out | French, older phones, crash reports | Small |
+| [**1.2 My favourites**](#12-my-favourites) | Find and share what I saved | Sort, search, share, favourite albums | Medium |
+| [**1.3 Discover**](#13-discover) | See what is new | "New" badge, notification, recently viewed, swipe | Medium |
+| [**2.0 Everywhere**](#20-everywhere) | Continue on another device | Account, tablet layout, links | Large |
+
+**Effort** is a first estimate for one developer. Small is up to a day for a feature and a week for a version. Medium is a few days for a feature and a few weeks for a version. Large is more.
+
+## How the order was chosen
+
+1. **Fix what excludes people first.** A new feature is worth nothing to someone who cannot read the app.
+2. **Then the most value for the least work.** Favourites are already there, so improving them is quick.
+3. **Last, what depends on others.** An account needs a server, so the Android team cannot deliver it alone.
 
 ## 1.1 For everyone
 
-*"I can use the app in my language, on my phone, and it does not fail me."*
+> "I can use the app in my language and on my old phone, and it does not crash."
 
-| Feature | What the user gets | Technical work it needs | Size |
+| Feature | Today | After | Effort |
 |---|---|---|---|
-| **French** | The app in the language of the phone | A second set of texts, checked with large text because French is longer | Small |
-| **Older phones** | The app works on Android 7 as promised | Tests on API 24. So far, the app was used on a real phone and on an emulator with Android 14 | Medium |
-| **Problems fixed sooner** | A crash is corrected before most people meet it | A crash report service, with the consent of the user. It also counts the broken tracks that an update leaves out | Small |
+| **French** | The app is only in English | It follows the language of the phone | Small |
+| **Older phones** | Made for Android 7, but never tested on it | Tested on Android 7, with its problems fixed | Medium |
+| **Crash reports** | The team learns about a crash only if someone complains | The team sees it, and corrects it in the next version | Small |
 
-**Why first:** the next features are worth little to someone who cannot read the app or whose app fails.
+- **To build it:** a second set of texts, an Android 7 emulator in the tests, and a crash report service that asks for consent.
+- **Main risk:** French texts are longer, so every screen must be checked with large text.
+- **It worked if:** at least 99.5% of sessions have no crash.
 
 ## 1.2 My favourites
 
-*"I find what I saved, and I show it to a friend."*
+> "I find what I saved, and I show it to a friend."
 
-| Feature | What the user gets | Technical work it needs | Size |
+| Feature | Today | After | Effort |
 |---|---|---|---|
-| **Sort by last added** | The track saved yesterday is at the top. Today, the order is the track number | A date on each favourite, with a database migration | Small |
-| **Search in favourites** | Finds one track in a long list | Reuse the search of the Albums tab | Small |
-| **Share a track** | Sends the title and the image to any app | The share sheet of Android, with no new permission | Small |
-| **Favourite albums** | Saves a whole album with one tap | A table for albums, and a way to show both kinds in one tab. Needs a design first | Medium |
+| **Sort by last added** | Favourites follow the track number | The track saved yesterday is at the top | Small |
+| **Search in favourites** | The search covers all tracks only | It also finds a track among my favourites | Small |
+| **Share a track** | A track stays in the app | Its title and image go to any other app | Small |
+| **Favourite albums** | A heart saves one track | A heart also saves a whole album | Medium |
 
-**How to know it works:** more people return to the Favourites tab. This needs real analytics, with the consent of the user, in place of the log of today.
+- **To build it:** a date on each favourite and a table for albums, with a database migration. The search already exists, and Android provides the share menu.
+- **Main risk:** the migration must not lose a favourite, so it is tested with the data of version 1.1.
+- **It worked if:** more people open the Favourites tab every week. This needs a real analytics service, with consent.
 
 ## 1.3 Discover
 
-*"I open the app and see at once what is new."*
+> "I open the app and see at once what is new."
 
-| Feature | What the user gets | Technical work it needs | Size |
+| Feature | Today | After | Effort |
 |---|---|---|---|
-| **"New" badge** | New albums stand out after an update | The feed has no dates, so each update compares the album numbers with the saved ones | Medium |
-| **Swipe between tracks** | Goes through an album without going back to the list | A pager in the details, which reads one album | Medium |
-| **Cover animation** | The cover grows into the album, so the user knows where they are | Shared elements between screens, off when the phone reduces animations. Speed measured on a real phone first | Small |
+| **"New" badge** | New albums arrive without a sign | They stand out until they are opened | Medium |
+| **Notification** | I must open the app to know | The app tells me, if I turned this on | Medium |
+| **Recently viewed** | I must search again for the track I saw | The last ones are one tap away | Small |
+| **Swipe between tracks** | I go through a row of small images | A swipe opens the next track of the album | Medium |
 
-**Why here:** the badge is useful only if people come back, which 1.2 encourages.
+- **To build it:** the feed has no dates, so each update compares its albums with the saved ones. The notification uses WorkManager to check once a day. The saved `ETag` makes that check almost free when nothing changed.
+- **Main risk:** too many notifications make people remove an app. It is off by default, and sends one message at most per day.
+- **It worked if:** more people come back within a week.
 
 ## 2.0 Everywhere
 
-*"My favourites are on my phone and on my tablet."*
+> "My favourites are on my phone and on my tablet."
 
-| Feature | What the user gets | Technical work it needs | Size |
+| Feature | Today | After | Effort |
 |---|---|---|---|
-| **Favourites on all devices** | A heart on the phone appears on the tablet. Today, a backup restores them on a new phone only | An account, a server, and a rule when two devices disagree | Large |
-| **Tablet layout** | The album and its track side by side | Two panes on wide screens, with the same ViewModels | Medium |
-| **Links that open the app** | A shared track opens in the app | A website that we control, and a check of each address received | Medium |
+| **Favourites on all devices** | They stay on one phone, and a backup can restore them on a new one | A heart on the phone appears on the tablet | Large |
+| **Tablet layout** | A tablet shows one page at a time | The album and its track are side by side | Medium |
+| **Links that open the app** | A shared track is only text and an image | A tap on the link opens the track | Medium |
 
-**Why last:** it needs a server, so it is the only version that the Android team cannot deliver alone.
+- **To build it:** an account, a server and a website. When two devices disagree, the last change wins.
+- **Main risk:** personal data. The app must stay usable without an account, and an account can be deleted.
+- **It worked if:** people with two devices use both.
 
 ## With every version
 
-- **One update of the libraries,** each in its own pull request. Spark and the Android Gradle plugin are at least one major version behind.
-- **One look at the crash reports** before starting the next features.
+- **Update the libraries,** each in its own pull request. Spark and the Android Gradle plugin are at least one major version behind.
+- **Read the crash reports** before starting new features.
+- **Follow the same steps** as today: design, plan, build, check and review.
 
 ## Not planned, on purpose
 

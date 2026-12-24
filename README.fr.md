@@ -35,7 +35,8 @@ L'application et les autres documents sont en anglais.
 10. [Pipeline de skills et d'agents](#pipeline-de-skills-et-dagents)
 11. [Les choix et leur coût](#les-choix-et-leur-coût)
 12. [Problèmes trouvés et corrigés](#problèmes-trouvés-et-corrigés)
-13. [Autres documents](#autres-documents)
+13. [Évolutions prévues](#évolutions-prévues)
+14. [Autres documents](#autres-documents)
 
 ## Lancer l'application
 
@@ -422,10 +423,31 @@ Dans mes propres premières versions, trouvés par les derniers contrôles :
 | Un double appui sur certains boutons ouvrait aussi un album | Le premier écran ignore le second appui |
 | Un seul morceau sans titre bloquait la mise à jour de tous les autres | Il est laissé de côté, et les autres sont enregistrés |
 
+## Évolutions prévues
+
+Les prochaines versions sont pensées autour de ce que l'utilisateur pourra faire. Rien de ceci n'est encore construit.
+
+```mermaid
+graph LR
+    now(["Aujourd'hui, 1.0<br/>Parcourir, chercher,<br/>garder ses favoris"]) --> v1["1.1<br/>Tout le monde<br/>peut s'en servir"]
+    v1 --> v2["1.2<br/>Les favoris sont<br/>faciles à gérer"]
+    v2 --> v3["1.3<br/>Il y a une raison<br/>de revenir"]
+    v3 --> v4["2.0<br/>Elle marche sur<br/>tous mes appareils"]
+```
+
+| Version | Nouveau pour l'utilisateur | Pourquoi à ce moment |
+|---|---|---|
+| **1.1 Pour tous** | L'application en français, testée sur Android 7, avec des plantages signalés à l'équipe | Corriger d'abord ce qui exclut des personnes |
+| **1.2 Mes favoris** | Trier, chercher et partager ses favoris, et garder un album entier | Beaucoup de valeur pour peu de travail, car les favoris existent déjà |
+| **1.3 Découvrir** | Un badge « Nouveau », une notification facultative, les morceaux vus récemment, et un geste pour passer d'un morceau à l'autre | Donne une raison de revenir |
+| **2.0 Partout** | Les mêmes favoris sur tous les appareils, une mise en page pour tablette, et des liens qui ouvrent l'application | Demande un compte et un serveur, donc vient en dernier |
+
+**La [roadmap complète](docs/roadmap.md)** (en anglais) compare aujourd'hui avec chaque version, et donne l'effort, le risque principal, comment savoir si c'est réussi, et ce qui est écarté volontairement.
+
 ## Autres documents
 
 - [Architecture, patterns et bibliothèques](docs/architecture.md)
-- [Roadmap](docs/roadmap.md) : les quatre prochaines versions, construites autour des fonctionnalités, et ce qui est écarté volontairement
+- [Roadmap](docs/roadmap.md) : les quatre prochaines versions, fonctionnalité par fonctionnalité
 - [Décisions d'architecture](docs/adr) : Room, pas de pagination, une seule activité, favoris et `ETag`
 - [Design](docs/design.md) : mise en page, états, interactions et accessibilité
 - [Toutes les captures d'écran](docs/screenshots)

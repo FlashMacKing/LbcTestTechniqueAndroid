@@ -33,7 +33,8 @@ A native Android app to browse 100 albums and their 5,000 tracks, search them an
 10. [Skills and agents pipeline](#skills-and-agents-pipeline)
 11. [Choices and their cost](#choices-and-their-cost)
 12. [Problems found and fixed](#problems-found-and-fixed)
-13. [More documents](#more-documents)
+13. [Future plans](#future-plans)
+14. [More documents](#more-documents)
 
 ## Run it
 
@@ -420,10 +421,31 @@ In my own first versions, found by the final check:
 | A double tap on some buttons also opened an album | The first screen ignores the second tap |
 | One track without a title blocked the update of all the others | It is left out, and the others are saved |
 
+## Future plans
+
+The next versions are planned around what the user will be able to do. Nothing here is built yet.
+
+```mermaid
+graph LR
+    now(["Today, 1.0<br/>Browse, search,<br/>keep favourites"]) --> v1["1.1<br/>Everyone can<br/>use it"]
+    v1 --> v2["1.2<br/>Favourites are<br/>easy to manage"]
+    v2 --> v3["1.3<br/>There is a reason<br/>to come back"]
+    v3 --> v4["2.0<br/>It works on<br/>all my devices"]
+```
+
+| Version | New for the user | Why at this moment |
+|---|---|---|
+| **1.1 For everyone** | The app in French, tested on Android 7, with crashes reported to the team | Fix what excludes people first |
+| **1.2 My favourites** | Sort, search and share favourites, and save a whole album | A lot of value for little work, because favourites already exist |
+| **1.3 Discover** | A "New" badge, an optional notification, recently viewed tracks, and a swipe between tracks | Gives a reason to come back |
+| **2.0 Everywhere** | The same favourites on every device, a tablet layout, and links that open the app | Needs an account and a server, so it comes last |
+
+**The [full roadmap](docs/roadmap.md)** compares today with each version, and gives the effort, the main risk, how to know that it worked, and what is left out on purpose.
+
 ## More documents
 
 - [Architecture, patterns and libraries](docs/architecture.md)
-- [Roadmap](docs/roadmap.md): the next four versions, built around features, and what is left out on purpose
+- [Roadmap](docs/roadmap.md): the next four versions, feature by feature
 - [Decision records](docs/adr): Room, no pagination, one activity, favourites and `ETag`
 - [Design](docs/design.md): layout, states, interactions and accessibility
 - [All screenshots](docs/screenshots)
