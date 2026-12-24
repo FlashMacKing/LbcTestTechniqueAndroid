@@ -1,3 +1,5 @@
 <resources>
     <string name="core_ui_favorite">Favourite: %1$s</string>
+    <string name="core_ui_track_number">Track #%1$d</string>
+    <string name="core_ui_album_and_track_number">Album #%1$d · Track #%2$d</string>
 </resources>

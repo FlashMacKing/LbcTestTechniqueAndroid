@@ -66,7 +66,6 @@ dependencies {
     debugImplementation(libs.androidx.ui.tooling)
     implementation(platform(libs.spark.bom))
     implementation(libs.spark)
-    implementation(libs.coil.compose)
 
     implementation(libs.hilt.android)
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)

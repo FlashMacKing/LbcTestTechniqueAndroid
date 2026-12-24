@@ -42,8 +42,9 @@ class MainActivity : ComponentActivity() {
             SparkTheme {
                 Box {
                     AppNavHost(
-                        onAlbumOpened = { album ->
-                            analyticsHelper.trackSelection(album.id.toString())
+                        onAlbumOpened = { analyticsHelper.trackScreenView("Album") },
+                        onTrackOpened = { track ->
+                            analyticsHelper.trackSelection(track.id.toString())
                             analyticsHelper.trackScreenView("Details")
                         },
                     )

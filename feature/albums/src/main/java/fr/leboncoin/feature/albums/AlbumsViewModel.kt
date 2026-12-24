@@ -1,20 +1,29 @@
 package fr.leboncoin.feature.albums
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import fr.leboncoin.domain.repository.AlbumRepository
 import fr.leboncoin.domain.repository.FavoriteRepository
 import fr.leboncoin.feature.albums.di.FilterDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -22,45 +31,44 @@ import javax.inject.Inject
 class AlbumsViewModel @Inject constructor(
     private val repository: AlbumRepository,
     private val favoriteRepository: FavoriteRepository,
-    private val savedStateHandle: SavedStateHandle,
     @FilterDispatcher filterDispatcher: CoroutineDispatcher,
 ) : ViewModel() {
 
-    private val refreshState = MutableStateFlow(RefreshState())
+    /** Follows the search field, which owns the text and saves it. */
+    private val query = MutableStateFlow("")
+    private val update = MutableStateFlow(UpdateState())
+    private var updateJob: Job? = null
 
     val uiState: StateFlow<AlbumsUiState> =
-        combine(
-            repository.observeAlbums(),
-            favoriteRepository.observeFavoriteIds(),
-            savedStateHandle.getStateFlow(ONLY_FAVORITES, false),
-            savedStateHandle.getStateFlow(QUERY, ""),
-            refreshState,
-        ) { albums, favoriteIds, onlyFavorites, query, refresh ->
+        combine(repository.observeAlbums(), observeSearch(), update) { albums, search, update ->
             AlbumsUiState(
-                content = contentOf(albums, favoriteIds, onlyFavorites, query, refresh),
-                isRefreshing = refresh.isRunning,
+                content = contentOf(albums, search, update),
+                isRefreshing = update.isRequested,
             )
         }
             // Searching thousands of titles for each letter would slow down typing on the main thread.
             .flowOn(filterDispatcher)
             .stateIn(
                 scope = viewModelScope,
-                // Keeps following the database behind the details, so the list never returns with an old heart.
+                // Keeps following the database behind a track, so the results never return with an old heart.
                 started = SharingStarted.Lazily,
-                // Shown until the database answers. A refresh is already running by then.
-                initialValue = AlbumsUiState(AlbumsContent.Loading, isRefreshing = true),
+                initialValue = AlbumsUiState(),
             )
 
     init {
-        refresh()
+        update()
     }
 
+    /** For the user: shows the indicator until the running update, or a new one, ends. */
     fun refresh() {
-        if (refreshState.value.isRunning) return
-        // The previous result stays until the new one arrives, so the notice does not flicker.
-        refreshState.value = refreshState.value.copy(isRunning = true)
+        if (update.value.isRequested) return
+        update.update { it.copy(isRequested = true) }
+        val job = update()
         viewModelScope.launch {
-            refreshState.value = RefreshState(lastResult = repository.refreshAlbums())
+            // An update can fail at once when offline. The pull indicator stays stuck if it never sees the start.
+            delay(MIN_INDICATOR_MILLIS)
+            job.join()
+            update.update { it.copy(isRequested = false) }
         }
     }
 
@@ -68,55 +76,57 @@ class AlbumsViewModel @Inject constructor(
         viewModelScope.launch { favoriteRepository.setFavorite(id, isFavorite) }
     }
 
-    /** Kept in the saved state, so the filter survives process death. */
-    fun setOnlyFavorites(onlyFavorites: Boolean) {
-        savedStateHandle[ONLY_FAVORITES] = onlyFavorites
-    }
-
-    /** Kept in the saved state, so the search survives process death. */
     fun setQuery(query: String) {
-        savedStateHandle[QUERY] = query
+        this.query.value = query
     }
 
-    private fun contentOf(
-        albums: List<Album>,
-        favoriteIds: Set<Int>,
-        onlyFavorites: Boolean,
-        query: String,
-        refresh: RefreshState,
-    ): AlbumsContent {
-        val failed = refresh.lastResult?.isFailure == true
+    private fun update(): Job = updateJob?.takeIf { it.isActive } ?: viewModelScope.launch {
+        // The previous result stays until the new one arrives, so the notice does not flicker.
+        update.update { it.copy(isRunning = true) }
+        val result = repository.refreshAlbums()
+        update.update { it.copy(isRunning = false, lastResult = result) }
+    }.also { updateJob = it }
+
+    /** Reads the thousands of tracks only while the user is searching. Null until they are read. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private fun observeSearch(): Flow<SearchResults?> =
+        query.map(String::isNotBlank).distinctUntilChanged().flatMapLatest { isSearching ->
+            if (!isSearching) return@flatMapLatest flowOf(null)
+            combine(
+                repository.observeTracks(),
+                favoriteRepository.observeFavoriteIds(),
+                query,
+            ) { tracks, favoriteIds, query ->
+                if (query.isBlank()) null else SearchResults(query.trim(), tracks.search(query), favoriteIds)
+            }
+        }
+
+    private fun contentOf(albums: List<Album>, search: SearchResults?, update: UpdateState): AlbumsContent {
+        val failed = update.lastResult?.isFailure == true
         return when {
-            albums.isNotEmpty() -> AlbumsContent.Albums(
-                albums = (if (onlyFavorites) albums.filter { it.id in favoriteIds } else albums).search(query),
-                updateFailed = failed,
-                favoriteIds = favoriteIds,
-                onlyFavorites = onlyFavorites,
-                query = query,
-            )
-            refresh.isRunning -> AlbumsContent.Loading
+            albums.isNotEmpty() -> AlbumsContent.Loaded(albums, updateFailed = failed, search = search)
+            update.isRunning -> AlbumsContent.Loading
             failed -> AlbumsContent.Error
-            refresh.lastResult?.getOrNull() == 0 -> AlbumsContent.Empty
+            update.lastResult?.getOrNull() == 0 -> AlbumsContent.Empty
             // Albums were received, but the database has not delivered them yet.
             else -> AlbumsContent.Loading
         }
     }
 
-    /** The albums whose title contains every word of [query], in any order. */
-    private fun List<Album>.search(query: String): List<Album> {
-        if (query.isBlank()) return this
+    /** The tracks whose title contains every word of [query], in any order. */
+    private fun List<Track>.search(query: String): List<Track> {
         val words = query.trim().split(whitespace)
-        return filter { album -> words.all { album.title.contains(it, ignoreCase = true) } }
+        return filter { track -> words.all { track.title.contains(it, ignoreCase = true) } }
     }
 
-    private data class RefreshState(
+    private data class UpdateState(
         val isRunning: Boolean = false,
+        val isRequested: Boolean = false,
         val lastResult: Result<Int>? = null,
     )
 
     private companion object {
-        const val ONLY_FAVORITES = "onlyFavorites"
-        const val QUERY = "query"
+        const val MIN_INDICATOR_MILLIS = 500L
         val whitespace = Regex("\\s+")
     }
 }

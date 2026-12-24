@@ -1,27 +1,33 @@
 <resources>
-    <string name="albums_title">Albums</string>
+    <string name="albums_tab">Albums</string>
+    <string name="albums_favorites_tab">Favourites</string>
     <string name="albums_album_number">Album #%1$d</string>
-    <string name="albums_track_number">Track #%1$d</string>
-    <string name="albums_refresh">Refresh</string>
-    <string name="albums_refreshing">Updating</string>
+    <plurals name="albums_track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <plurals name="albums_count">
+        <item quantity="one">%1$d album</item>
+        <item quantity="other">%1$d albums</item>
+    </plurals>
+    <string name="albums_refresh">Refresh albums</string>
+    <string name="albums_refreshing">Updating albums</string>
     <string name="albums_loading">Loading albums</string>
     <string name="albums_update_failed">Couldn\'t update. Showing saved albums.</string>
     <string name="albums_update_retry">Retry</string>
     <string name="albums_error_title">Couldn\'t load albums</string>
     <string name="albums_error_message">Check your connection and try again.</string>
-    <string name="albums_error_retry">Try again</string>
+    <string name="albums_try_again">Try again</string>
     <string name="albums_empty_title">No albums yet</string>
     <string name="albums_empty_message">There is nothing to show for now.</string>
-    <string name="albums_only_favorites">Favourites</string>
     <string name="albums_no_favorites_title">No favourites yet</string>
-    <string name="albums_no_favorites_message">Tap the heart on an album to find it here.</string>
-    <string name="albums_no_favorites_action">Show all albums</string>
-    <string name="albums_search">Search albums</string>
+    <string name="albums_no_favorites_message">Tap the heart on a track to find it here.</string>
+    <string name="albums_no_favorites_action">Browse albums</string>
+    <string name="albums_favorite_removed">Removed from favourites</string>
+    <string name="albums_favorite_undo">Undo</string>
+    <string name="albums_favorites_loading">Loading favourites</string>
+    <string name="albums_search">Search tracks</string>
     <string name="albums_search_clear">Clear search</string>
     <string name="albums_no_results_title">No results for “%1$s”</string>
     <string name="albums_no_results_message">Check the spelling or try fewer words.</string>
-    <plurals name="albums_count">
-        <item quantity="one">%1$d album</item>
-        <item quantity="other">%1$d albums</item>
-    </plurals>
 </resources>

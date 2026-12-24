@@ -2,6 +2,8 @@
 
 Status: approved, 2026-12-23
 
+> The [redesign](redesign.md) calls this page the track details, so its messages say "track" instead of "album".
+
 **Goal:** the user can open an album and see its large image, full title and numbers, including offline.
 
 ## Layout

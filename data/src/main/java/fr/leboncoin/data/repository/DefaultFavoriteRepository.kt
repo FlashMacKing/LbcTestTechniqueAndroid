@@ -4,8 +4,11 @@ import android.database.sqlite.SQLiteException
 import android.util.Log
 import fr.leboncoin.data.local.FavoriteDao
 import fr.leboncoin.data.local.FavoriteEntity
+import fr.leboncoin.data.local.TrackEntity
+import fr.leboncoin.data.mapper.toDomain
 import fr.leboncoin.domain.repository.FavoriteRepository
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import javax.inject.Inject
@@ -15,6 +18,10 @@ internal class DefaultFavoriteRepository @Inject constructor(
 ) : FavoriteRepository {
 
     override fun observeFavoriteIds() = favoriteDao.observeIds().map { it.toSet() }
+
+    override fun observeFavoriteTracks() = favoriteDao.observeTracks()
+        .distinctUntilChanged()
+        .map { tracks -> tracks.map(TrackEntity::toDomain) }
 
     /** Not cancellable: leaving the screen just after a tap must not lose the favourite. */
     override suspend fun setFavorite(id: Int, isFavorite: Boolean) = withContext(NonCancellable) {

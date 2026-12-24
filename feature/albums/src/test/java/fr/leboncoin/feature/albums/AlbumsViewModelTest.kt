@@ -1,13 +1,14 @@
 package fr.leboncoin.feature.albums
 
-import androidx.lifecycle.SavedStateHandle
 import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import fr.leboncoin.domain.repository.AlbumRepository
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -16,6 +17,8 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import java.io.IOException
@@ -23,34 +26,22 @@ import java.io.IOException
 @OptIn(ExperimentalCoroutinesApi::class)
 class AlbumsViewModelTest {
 
+    private val mainDispatcher = UnconfinedTestDispatcher()
+
     @get:Rule
-    val mainDispatcherRule = MainDispatcherRule()
+    val mainDispatcherRule = MainDispatcherRule(mainDispatcher)
 
     private val repository = FakeAlbumRepository()
     private val favorites = FakeFavoriteRepository()
-    private val savedState = SavedStateHandle()
-    private val albums = listOf(
-        Album(id = 1, albumId = 1, title = "t", imageUrl = "u", thumbnailUrl = "tu")
-    )
+    private val albums = listOf(Album(id = 1, trackCount = 50, coverUrl = "cover"))
 
     @Test
-    fun `shows loading and a running refresh before the database answers`() = runTest {
-        repository.saved.value = albums
-
-        val viewModel = AlbumsViewModel(repository, favorites, savedState, Dispatchers.Main)
-
-        assertEquals(AlbumsUiState(AlbumsContent.Loading, isRefreshing = true), viewModel.uiState.value)
+    fun `shows loading while nothing is saved`() = runTest(mainDispatcher) {
+        assertEquals(AlbumsUiState(AlbumsContent.Loading), observedViewModel().uiState.value)
     }
 
     @Test
-    fun `shows loading while nothing is saved`() = runTest {
-        val viewModel = observedViewModel()
-
-        assertEquals(AlbumsUiState(AlbumsContent.Loading, isRefreshing = true), viewModel.uiState.value)
-    }
-
-    @Test
-    fun `shows albums once they are loaded`() = runTest {
+    fun `shows albums once they are loaded`() = runTest(mainDispatcher) {
         val viewModel = observedViewModel()
 
         repository.succeed(albums)
@@ -59,17 +50,61 @@ class AlbumsViewModelTest {
     }
 
     @Test
-    fun `shows saved albums while they are updated`() = runTest {
-        repository.saved.value = albums
+    fun `the update at start shows no indicator`() = runTest(mainDispatcher) {
+        repository.albums.value = albums
 
         val viewModel = observedViewModel()
 
-        assertEquals(loaded(updateFailed = false).copy(isRefreshing = true), viewModel.uiState.value)
+        assertEquals(1, repository.refreshCount)
+        assertEquals(loaded(updateFailed = false), viewModel.uiState.value)
     }
 
     @Test
-    fun `keeps saved albums and reports a failed update`() = runTest {
-        repository.saved.value = albums
+    fun `an update asked by the user shows the indicator until it ends`() = runTest(mainDispatcher) {
+        val viewModel = observedViewModel()
+        repository.succeed(albums)
+
+        viewModel.refresh()
+        advanceTimeBy(5_000)
+        assertEquals(loaded(updateFailed = false).copy(isRefreshing = true), viewModel.uiState.value)
+
+        repository.succeed(albums)
+        assertEquals(loaded(updateFailed = false), viewModel.uiState.value)
+        assertEquals(2, repository.refreshCount)
+    }
+
+    @Test
+    fun `the indicator is seen even when the update fails at once`() = runTest(mainDispatcher) {
+        val viewModel = observedViewModel()
+        repository.succeed(albums)
+
+        viewModel.refresh()
+        repository.fail()
+        runCurrent()
+        assertTrue(viewModel.uiState.value.isRefreshing)
+
+        advanceTimeBy(501)
+        assertEquals(loaded(updateFailed = true), viewModel.uiState.value)
+    }
+
+    @Test
+    fun `a pull during the update at start waits for it instead of starting another`() = runTest(mainDispatcher) {
+        repository.albums.value = albums
+        val viewModel = observedViewModel()
+
+        viewModel.refresh()
+        viewModel.refresh()
+        advanceTimeBy(5_000)
+        assertTrue(viewModel.uiState.value.isRefreshing)
+
+        repository.succeed(albums)
+        assertFalse(viewModel.uiState.value.isRefreshing)
+        assertEquals(1, repository.refreshCount)
+    }
+
+    @Test
+    fun `keeps saved albums and reports a failed update`() = runTest(mainDispatcher) {
+        repository.albums.value = albums
         val viewModel = observedViewModel()
 
         repository.fail()
@@ -78,8 +113,8 @@ class AlbumsViewModelTest {
     }
 
     @Test
-    fun `keeps the notice during a retry and removes it after a success`() = runTest {
-        repository.saved.value = albums
+    fun `keeps the notice during a retry and removes it after a success`() = runTest(mainDispatcher) {
+        repository.albums.value = albums
         val viewModel = observedViewModel()
         repository.fail()
 
@@ -87,30 +122,24 @@ class AlbumsViewModelTest {
         assertEquals(loaded(updateFailed = true).copy(isRefreshing = true), viewModel.uiState.value)
 
         repository.succeed(albums)
+        advanceTimeBy(501)
         assertEquals(loaded(updateFailed = false), viewModel.uiState.value)
     }
 
     @Test
-    fun `shows an error when nothing is saved and the load fails`() = runTest {
-        val viewModel = observedViewModel()
+    fun `shows an error when nothing is saved and the load fails, and loading during a retry`() =
+        runTest(mainDispatcher) {
+            val viewModel = observedViewModel()
 
-        repository.fail()
+            repository.fail()
+            assertEquals(AlbumsUiState(AlbumsContent.Error), viewModel.uiState.value)
 
-        assertEquals(AlbumsUiState(AlbumsContent.Error), viewModel.uiState.value)
-    }
-
-    @Test
-    fun `shows loading again when the user retries after an error`() = runTest {
-        val viewModel = observedViewModel()
-        repository.fail()
-
-        viewModel.refresh()
-
-        assertEquals(AlbumsUiState(AlbumsContent.Loading, isRefreshing = true), viewModel.uiState.value)
-    }
+            viewModel.refresh()
+            assertEquals(AlbumsContent.Loading, viewModel.uiState.value.content)
+        }
 
     @Test
-    fun `shows empty when the feed has no albums`() = runTest {
+    fun `shows empty when the feed has no albums`() = runTest(mainDispatcher) {
         val viewModel = observedViewModel()
 
         repository.succeed(emptyList())
@@ -119,7 +148,7 @@ class AlbumsViewModelTest {
     }
 
     @Test
-    fun `never shows empty while received albums are still being saved`() = runTest {
+    fun `never shows empty while received albums are still being saved`() = runTest(mainDispatcher) {
         val viewModel = observedViewModel()
 
         repository.pending.complete(Result.success(1))
@@ -128,146 +157,99 @@ class AlbumsViewModelTest {
     }
 
     @Test
-    fun `ignores a refresh while another one is running`() = runTest {
-        val viewModel = observedViewModel()
-
-        viewModel.refresh()
-        viewModel.refresh()
-
-        assertEquals(1, repository.refreshCount)
-    }
-
-    @Test
-    fun `marks and unmarks favourites`() = runTest {
-        repository.saved.value = albums
-        val viewModel = observedViewModel()
-        repository.succeed(albums)
-
-        viewModel.setFavorite(1, isFavorite = true)
-        assertEquals(setOf(1), viewModel.shownAlbums().favoriteIds)
-
-        viewModel.setFavorite(1, isFavorite = false)
-        assertEquals(emptySet<Int>(), viewModel.shownAlbums().favoriteIds)
-    }
-
-    @Test
-    fun `the filter shows only favourites, and follows their changes`() = runTest {
-        val second = albums.first().copy(id = 2)
-        repository.saved.value = albums + second
-        favorites.ids.value = setOf(2, 99)
-        val viewModel = observedViewModel()
-        assertEquals(albums + second, viewModel.shownAlbums().albums)
-
-        viewModel.setOnlyFavorites(true)
-        assertEquals(listOf(second), viewModel.shownAlbums().albums)
-
-        viewModel.setFavorite(2, isFavorite = false)
-        assertEquals(emptyList<Album>(), viewModel.shownAlbums().albums)
-
-        viewModel.setOnlyFavorites(false)
-        assertEquals(albums + second, viewModel.shownAlbums().albums)
-    }
-
-    @Test
-    fun `the filter is restored after process death`() = runTest {
-        repository.saved.value = albums
-        observedViewModel().setOnlyFavorites(true)
-
-        val restored = observedViewModel()
-
-        assertEquals(true, restored.shownAlbums().onlyFavorites)
-    }
-
-    @Test
-    fun `a search finds the titles that contain every word, in any order and case`() = runTest {
-        val titles = listOf("qui est esse", "est quidem", "esse", "QUI non EST")
-        repository.saved.value = titles.mapIndexed { index, title -> albums.first().copy(id = index, title = title) }
+    fun `a search finds the titles that contain every word, in any order and case`() = runTest(mainDispatcher) {
+        repository.save("qui est esse", "est quidem", "esse", "QUI non EST")
         val viewModel = observedViewModel()
 
         viewModel.setQuery("  est   Qui ")
-        assertEquals(listOf("qui est esse", "est quidem", "QUI non EST"), viewModel.shownTitles())
-        assertEquals("  est   Qui ", viewModel.shownAlbums().query)
+        assertEquals(listOf("qui est esse", "est quidem", "QUI non EST"), viewModel.foundTitles())
+        assertEquals("est   Qui", viewModel.search()?.query)
 
         viewModel.setQuery("missing")
-        assertEquals(emptyList<String>(), viewModel.shownTitles())
+        assertEquals(emptyList<String>(), viewModel.foundTitles())
 
         viewModel.setQuery(" \t ")
-        assertEquals(titles, viewModel.shownTitles())
+        assertEquals(null, viewModel.search())
     }
 
     @Test
-    fun `a search looks only at favourites when the filter is on`() = runTest {
-        val second = albums.first().copy(id = 2)
-        val third = albums.first().copy(id = 3, title = "a b")
-        repository.saved.value = albums + second + third
-        favorites.ids.value = setOf(2, 3)
+    fun `the tracks are read only while the user is searching`() = runTest(mainDispatcher) {
+        repository.save("title")
         val viewModel = observedViewModel()
+        assertEquals(0, repository.trackReads)
 
         viewModel.setQuery("t")
-        viewModel.setOnlyFavorites(true)
-
-        assertEquals(listOf(second), viewModel.shownAlbums().albums)
+        viewModel.setQuery("ti")
+        assertEquals(1, repository.trackReads)
     }
 
     @Test
-    fun `the albums are filtered on the given dispatcher, not on the main thread`() = runTest {
-        repository.saved.value = albums
+    fun `marks and unmarks favourites in the results`() = runTest(mainDispatcher) {
+        repository.save("title")
+        val viewModel = observedViewModel()
+        viewModel.setQuery("title")
+
+        viewModel.setFavorite(1, isFavorite = true)
+        assertEquals(setOf(1), viewModel.search()?.favoriteIds)
+
+        viewModel.setFavorite(1, isFavorite = false)
+        assertEquals(emptySet<Int>(), viewModel.search()?.favoriteIds)
+    }
+
+    @Test
+    fun `the tracks are filtered on the given dispatcher, not on the main thread`() = runTest(mainDispatcher) {
+        repository.save("title")
         val viewModel = observedViewModel(StandardTestDispatcher(testScheduler))
         runCurrent()
 
-        viewModel.setQuery("missing")
-        assertEquals(albums, viewModel.shownAlbums().albums)
+        viewModel.setQuery("title")
+        assertEquals(null, viewModel.search())
 
         runCurrent()
-        assertEquals(emptyList<Album>(), viewModel.shownAlbums().albums)
+        assertEquals(listOf("title"), viewModel.foundTitles())
     }
 
     @Test
-    fun `the search is restored after process death`() = runTest {
-        repository.saved.value = albums
-        observedViewModel().setQuery("missing")
+    fun `a favourite changed during a long visit to a track is already up to date on return`() =
+        runTest(mainDispatcher) {
+            repository.save("title")
+            val viewModel = AlbumsViewModel(repository, favorites, Dispatchers.Main)
+            val screen = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
+            viewModel.setQuery("title")
+            screen.cancel()
+            advanceTimeBy(60_000)
 
-        val restored = observedViewModel()
+            favorites.ids.value = setOf(1)
+            runCurrent()
 
-        assertEquals("missing", restored.shownAlbums().query)
-        assertEquals(emptyList<Album>(), restored.shownAlbums().albums)
-    }
+            assertEquals(setOf(1), viewModel.search()?.favoriteIds)
+        }
 
-    @Test
-    fun `a favourite changed during a long visit to the details is already up to date on return`() = runTest {
-        repository.saved.value = albums
-        val viewModel = AlbumsViewModel(repository, favorites, savedState, Dispatchers.Main)
-        val list = launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
-        list.cancel()
-        advanceTimeBy(60_000)
+    private fun AlbumsViewModel.search() = (uiState.value.content as AlbumsContent.Loaded).search
 
-        favorites.ids.value = setOf(1)
-        runCurrent()
+    private fun AlbumsViewModel.foundTitles() = search()?.tracks?.map(Track::title)
 
-        assertEquals(setOf(1), viewModel.shownAlbums().favoriteIds)
-    }
-
-    private fun AlbumsViewModel.shownAlbums() = uiState.value.content as AlbumsContent.Albums
-
-    private fun AlbumsViewModel.shownTitles() = shownAlbums().albums.map(Album::title)
-
-    private fun loaded(updateFailed: Boolean) = AlbumsUiState(AlbumsContent.Albums(albums, updateFailed))
+    private fun loaded(updateFailed: Boolean) = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed))
 
     private fun TestScope.observedViewModel(filterDispatcher: CoroutineDispatcher = Dispatchers.Main) =
-        AlbumsViewModel(repository, favorites, savedState, filterDispatcher).also { viewModel ->
+        AlbumsViewModel(repository, favorites, filterDispatcher).also { viewModel ->
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { viewModel.uiState.collect {} }
         }
 
-    private class FakeAlbumRepository : AlbumRepository {
-        val saved = MutableStateFlow(emptyList<Album>())
+    private inner class FakeAlbumRepository : AlbumRepository {
+        val albums = MutableStateFlow(emptyList<Album>())
+        private val tracks = MutableStateFlow(emptyList<Track>())
         var pending = CompletableDeferred<Result<Int>>()
         var refreshCount = 0
+        var trackReads = 0
 
-        override fun observeAlbums() = saved
+        override fun observeAlbums() = albums
 
-        override fun observeAlbum(id: Int) = throw NotImplementedError("The list does not read one album")
+        override fun observeTracks() = tracks.onStart { trackReads++ }
 
         override fun observeTracks(albumId: Int) = throw NotImplementedError("The list does not read one album")
+
+        override fun observeTrack(id: Int) = throw NotImplementedError("The list does not read one track")
 
         override suspend fun refreshAlbums(): Result<Int> {
             refreshCount++
@@ -275,8 +257,15 @@ class AlbumsViewModelTest {
             return pending.await()
         }
 
+        fun save(vararg titles: String) {
+            albums.value = this@AlbumsViewModelTest.albums
+            tracks.value = titles.mapIndexed { index, title ->
+                Track(id = index + 1, albumId = 1, title = title, imageUrl = "", thumbnailUrl = "")
+            }
+        }
+
         fun succeed(albums: List<Album>) {
-            saved.value = albums
+            this.albums.value = albums
             pending.complete(Result.success(albums.size))
         }
 

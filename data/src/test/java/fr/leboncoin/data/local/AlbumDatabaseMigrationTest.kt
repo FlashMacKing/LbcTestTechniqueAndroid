@@ -22,8 +22,8 @@ class AlbumDatabaseMigrationTest {
         val database = Room.databaseBuilder(context, AlbumDatabase::class.java, NAME).build()
         database.favoriteDao().add(FavoriteEntity(7))
 
-        val album = AlbumEntity(id = 7, albumId = 1, title = "title", imageUrl = "large", thumbnailUrl = "small")
-        assertEquals(listOf(album), database.albumDao().observeAll().first())
+        val album = TrackEntity(id = 7, albumId = 1, title = "title", imageUrl = "large", thumbnailUrl = "small")
+        assertEquals(listOf(album), database.trackDao().observeAll().first())
         assertEquals(listOf(7), database.favoriteDao().observeIds().first())
         database.close()
     }

@@ -12,6 +12,9 @@ internal interface FavoriteDao {
     @Query("SELECT id FROM favorites")
     fun observeIds(): Flow<List<Int>>
 
+    @Query("SELECT albums.* FROM albums INNER JOIN favorites ON favorites.id = albums.id ORDER BY albums.id")
+    fun observeTracks(): Flow<List<TrackEntity>>
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun add(favorite: FavoriteEntity)
 

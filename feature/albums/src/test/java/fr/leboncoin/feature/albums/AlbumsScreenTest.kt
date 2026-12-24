@@ -1,17 +1,21 @@
 package fr.leboncoin.feature.albums
 
+import androidx.activity.ComponentActivity
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
-import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
@@ -24,17 +28,22 @@ import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.adevinta.spark.SparkTheme
 import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,144 +53,260 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w400dp-h800dp")
 class AlbumsScreenTest {
 
     @get:Rule
-    val composeRule = createComposeRule()
+    val composeRule = createAndroidComposeRule<ComponentActivity>()
 
+    private val albums = List(100) { Album(id = it + 1, trackCount = 50, coverUrl = "") }
+    private val tracks = List(50) { index ->
+        Track(id = index + 1, albumId = 1, title = "title ${index + 1}", imageUrl = "", thumbnailUrl = "")
+    }
+
+    private var albumsState by mutableStateOf(AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed = false)))
+    private var favoritesState by mutableStateOf(FavoritesUiState(emptyList()))
     private var refreshCount = 0
+    private var undoCount = 0
+    private var expiredCount = 0
     private val clickedAlbums = mutableListOf<Album>()
+    private val clickedTracks = mutableListOf<Track>()
     private val favoriteChanges = mutableListOf<Pair<Int, Boolean>>()
-    private val filterChanges = mutableListOf<Boolean>()
+    private val removedFavorites = mutableListOf<Int>()
     private val queries = mutableListOf<String>()
-    private val albums = List(2) { index ->
-        Album(id = index + 1, albumId = 1, title = "title ${index + 1}", imageUrl = "", thumbnailUrl = "")
-    }
 
     @Test
-    fun `loading is announced`() {
-        show(AlbumsContent.Loading)
+    fun `shows every album, and opens the one that is tapped`() {
+        show()
 
-        composeRule.onNodeWithContentDescription("Loading albums").assertIsDisplayed().assert(isPoliteLiveRegion)
-    }
-
-    @Test
-    fun `an album opens when it is tapped`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false))
-
-        composeRule.onNodeWithText("title 2").performClick()
-
-        assertEquals(listOf(albums[1]), clickedAlbums)
-        composeRule.onNodeWithText("Retry").assertDoesNotExist()
-    }
-
-    @Test
-    fun `an album opens when its number is tapped`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false))
-
-        composeRule.onNodeWithText("Track #2", useUnmergedTree = true).performClick()
+        composeRule.onNodeWithText("Album #2")
+            .assert(hasText("50 tracks"))
+            .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button))
+            .performClick()
+        grid().performScrollToIndex(99)
+        composeRule.onNodeWithText("Album #100").assertIsDisplayed()
 
         assertEquals(listOf(albums[1]), clickedAlbums)
     }
 
     @Test
-    fun `a heart changes the favourite without opening the album`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false, favoriteIds = setOf(1)))
+    fun `there is no refresh button, and pulling down refreshes`() {
+        show()
+        composeRule.onNodeWithContentDescription("Refresh albums").assertDoesNotExist()
 
-        composeRule.onNodeWithContentDescription("Favourite: title 1").assertIsOn().performClick()
-        composeRule.onNodeWithContentDescription("Favourite: title 2").assertIsOff().performClick()
+        grid().performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
 
-        assertEquals(listOf(1 to false, 2 to true), favoriteChanges)
-        assertEquals(emptyList<Album>(), clickedAlbums)
+        assertEquals(1, refreshCount)
     }
 
     @Test
-    fun `the filter can be turned on`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false))
+    fun `pulling down also refreshes an error, and few results`() {
+        albumsState = AlbumsUiState(AlbumsContent.Error)
+        show()
+        composeRule.onNodeWithText("Couldn't load albums").performTouchInput { swipeDown(endY = 2_000f) }
+        composeRule.waitForIdle()
+        assertEquals(1, refreshCount)
+
+        showResults(tracks.take(1))
+        grid().performTouchInput { swipeDown() }
+        composeRule.waitForIdle()
+        assertEquals(2, refreshCount)
+    }
+
+    @Test
+    fun `the running update is announced, and its indicator is silent otherwise`() {
+        show()
+        composeRule.onNodeWithContentDescription("Updating albums").assertDoesNotExist()
+
+        albumsState = albumsState.copy(isRefreshing = true)
+
+        composeRule.onNodeWithContentDescription("Updating albums").assert(isPoliteLiveRegion)
+        composeRule.onNodeWithText("Album #1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `screen readers can refresh from the Albums tab`() {
+        show()
+
+        val action = composeRule.onNodeWithText("Albums").fetchSemanticsNode()
+            .config[SemanticsActions.CustomActions].single()
+        assertEquals("Refresh albums", action.label)
+        composeRule.runOnUiThread { action.action() }
+
+        assertEquals(1, refreshCount)
+    }
+
+    @Test
+    fun `the tabs are large enough to tap, and say which one is selected`() {
+        show()
+        composeRule.onNodeWithText("Albums").assertIsSelected()
+        assertTrue(boundsOf("Albums").run { bottom - top } >= 48.dp)
 
         composeRule.onNodeWithText("Favourites").assertIsNotSelected().performClick()
 
-        assertEquals(listOf(true), filterChanges)
-    }
-
-    @Test
-    fun `without favourites, the filter offers to show all albums`() {
-        show(AlbumsContent.Albums(emptyList(), updateFailed = false, onlyFavorites = true))
-
-        composeRule.onNodeWithText("No favourites yet").assertIsDisplayed()
-        composeRule.onNodeWithText("Show all albums").performClick()
-
-        assertEquals(listOf(false), filterChanges)
-    }
-
-    @Test
-    fun `the filter keeps the failed update notice`() {
-        show(AlbumsContent.Albums(albums, updateFailed = true, favoriteIds = setOf(1, 2), onlyFavorites = true))
-
         composeRule.onNodeWithText("Favourites").assertIsSelected()
-        composeRule.onNodeWithText("Retry").assertIsDisplayed()
+        composeRule.onNodeWithText("Album #1").assertDoesNotExist()
     }
 
     @Test
-    fun `there is no search and no filter without albums`() {
-        var content: AlbumsContent by mutableStateOf(AlbumsContent.Loading)
-        composeRule.setContent {
-            SparkTheme {
-                AlbumsScreen(
-                    uiState = AlbumsUiState(content),
-                    onAlbumClick = {},
-                    onRefresh = {},
-                    onFavoriteChange = { _, _ -> },
-                    onOnlyFavoritesChange = {},
-                    onQueryChange = {},
-                )
-            }
-        }
-
-        listOf(AlbumsContent.Loading, AlbumsContent.Error, AlbumsContent.Empty).forEach {
-            content = it
-            composeRule.onNodeWithText("Favourites").assertDoesNotExist()
-            composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
-        }
-    }
-
-    @Test
-    fun `turning the filter off returns to the same position`() {
-        val many = List(50) { albums.first().copy(id = it + 1, title = "title ${it + 1}") }
-        var onlyFavorites by mutableStateOf(false)
-        composeRule.setContent {
-            SparkTheme {
-                AlbumsScreen(
-                    uiState = AlbumsUiState(
-                        AlbumsContent.Albums(
-                            albums = if (onlyFavorites) many.take(1) else many,
-                            updateFailed = false,
-                            onlyFavorites = onlyFavorites,
-                        )
-                    ),
-                    onAlbumClick = {},
-                    onRefresh = {},
-                    onFavoriteChange = { _, _ -> },
-                    onOnlyFavoritesChange = { onlyFavorites = it },
-                    onQueryChange = {},
-                )
-            }
-        }
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
+    fun `each tab keeps its position, and the search text stays`() {
+        favoritesState = FavoritesUiState(tracks)
+        show()
+        grid().performScrollToIndex(60)
 
         composeRule.onNodeWithText("Favourites").performClick()
-        composeRule.onNodeWithText("title 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Favourites").performClick()
+        grid().performScrollToIndex(30)
+        composeRule.onNodeWithText("Albums").performClick()
+        composeRule.onNodeWithText("Album #61").assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).performTextInput("abc")
 
+        composeRule.onNodeWithText("Favourites").performClick()
         composeRule.onNodeWithText("title 31").assertIsDisplayed()
+        composeRule.onNodeWithText("Albums").performClick()
+        composeRule.onNode(hasSetTextAction()).assert(hasText("abc"))
+    }
+
+    @Test
+    fun `without favourites, the tab leads back to the albums`() {
+        show()
+        composeRule.onNodeWithText("Favourites").performClick()
+        composeRule.onNodeWithText("No favourites yet").assertIsDisplayed()
+
+        composeRule.onNodeWithText("Browse albums").performClick()
+
+        composeRule.onNodeWithText("Album #1").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the favourites are never called empty before they are read`() {
+        favoritesState = FavoritesUiState(tracks = null)
+        show()
+
+        composeRule.onNodeWithText("Favourites").performClick()
+
+        composeRule.onNodeWithText("No favourites yet").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("Loading favourites").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a favourite opens, and its heart removes it`() {
+        favoritesState = FavoritesUiState(tracks)
+        show()
+        composeRule.onNodeWithText("Favourites").performClick()
+
+        ignoreDoubleTapTime()
+        composeRule.onNodeWithText("title 2").assert(hasText("Album #1 · Track #2")).performClick()
+        composeRule.onNodeWithContentDescription("Favourite: title 1").assertIsOn().performClick()
+
+        assertEquals(listOf(tracks[1]), clickedTracks)
+        assertEquals(listOf(1), removedFavorites)
+    }
+
+    @Test
+    fun `the restored favourite is visible, even above the first one on the screen`() {
+        favoritesState = FavoritesUiState(tracks)
+        show()
+        composeRule.onNodeWithText("Favourites").performClick()
+        grid().performScrollToIndex(10)
+
+        favoritesState = FavoritesUiState(tracks - tracks[10], removedId = 11)
+        composeRule.onNodeWithText("title 12").assertIsDisplayed()
+        favoritesState = FavoritesUiState(tracks)
+
+        composeRule.onNodeWithText("title 11").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a double tap on a heart does not remove the favourite that moves under the finger`() {
+        favoritesState = FavoritesUiState(tracks)
+        show()
+        composeRule.onNodeWithText("Favourites").performClick()
+        ignoreDoubleTapTime()
+        composeRule.mainClock.autoAdvance = false
+
+        composeRule.onNodeWithContentDescription("Favourite: title 1").performClick()
+        favoritesState = FavoritesUiState(tracks.drop(1), removedId = 1)
+        composeRule.mainClock.advanceTimeBy(100)
+        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
+        assertEquals(listOf(1), removedFavorites)
+
+        composeRule.mainClock.advanceTimeBy(500)
+        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
+        assertEquals(listOf(1, 2), removedFavorites)
+    }
+
+    /** The same process keeps enum hashes, so only a device proves the return after a real process death. */
+    @Test
+    fun `the search text returns when the albums are read again after a restore`() {
+        val restoration = StateRestorationTester(composeRule)
+        // A new process shows the loading state first.
+        var isNewProcess by mutableStateOf(false)
+        restoration.setContent {
+            val isLoading = remember { isNewProcess } && isNewProcess
+            TestScreen(if (isLoading) AlbumsUiState(AlbumsContent.Loading) else albumsState)
+        }
+        composeRule.onNode(hasSetTextAction()).performTextInput("title 1")
+        composeRule.waitForIdle()
+
+        isNewProcess = true
+        restoration.emulateSavedInstanceStateRestore()
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+        isNewProcess = false
+
+        composeRule.onNode(hasSetTextAction()).assert(hasText("title 1"))
+    }
+
+    @Test
+    fun `undo stays available on the other tab`() {
+        favoritesState = FavoritesUiState(tracks, removedId = 99)
+        show()
+        composeRule.onNodeWithText("Favourites").performClick()
+        composeRule.onNodeWithText("Removed from favourites").assertIsDisplayed()
+        composeRule.onNodeWithText("Albums").performClick()
+
+        composeRule.onNodeWithText("Undo").performClick()
+        composeRule.waitForIdle()
+
+        assertEquals(1, undoCount)
+        assertEquals(0, expiredCount)
+    }
+
+    @Test
+    fun `undo disappears after ten seconds`() {
+        composeRule.mainClock.autoAdvance = false
+        favoritesState = FavoritesUiState(tracks, removedId = 99)
+        show()
+        composeRule.mainClock.advanceTimeBy(9_000)
+        composeRule.onNodeWithText("Undo").assertIsDisplayed()
+
+        composeRule.mainClock.advanceTimeBy(2_000)
+
+        assertEquals(1, expiredCount)
+        assertEquals(0, undoCount)
+    }
+
+    @Test
+    fun `the results replace the albums, with their number`() {
+        show()
+        showResults(tracks, favoriteIds = setOf(1))
+
+        composeRule.onNodeWithText("Album #1").assertDoesNotExist()
+        composeRule.onNodeWithContentDescription("50 tracks").assertIsDisplayed().assert(isPoliteLiveRegion)
+        composeRule.onNodeWithText("title 2").performClick()
+        composeRule.onNodeWithContentDescription("Favourite: title 1").assertIsOn().performClick()
+        composeRule.onNodeWithContentDescription("Favourite: title 2").assertIsOff().performClick()
+
+        assertEquals(listOf(tracks[1]), clickedTracks)
+        assertEquals(listOf(1 to false, 2 to true), favoriteChanges)
     }
 
     @Test
     fun `typed text is reported, and stays in the field while the results are on their way`() {
         // The state does not follow the text here, as if the results were very slow.
-        show(AlbumsContent.Albums(albums, updateFailed = false))
+        show()
 
-        val field = composeRule.onNodeWithContentDescription("Search albums")
+        val field = composeRule.onNodeWithContentDescription("Search tracks")
         "qui est".forEach { field.performTextInput(it.toString()) }
 
         field.assert(hasText("qui est"))
@@ -189,22 +314,28 @@ class AlbumsScreenTest {
     }
 
     @Test
-    fun `the field starts with the restored search and can be cleared`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false, query = "title"))
-        composeRule.onNode(hasSetTextAction()).assert(hasText("title"))
-
+    fun `the search can be cleared with the button or with back`() {
+        show()
+        composeRule.onNode(hasSetTextAction()).performTextInput("title")
         composeRule.onNodeWithContentDescription("Clear search")
             .assertTouchWidthIsEqualTo(48.dp)
             .assertTouchHeightIsEqualTo(48.dp)
             .performClick()
-
         composeRule.onNodeWithContentDescription("Clear search").assertDoesNotExist()
         assertEquals("", queries.last())
+
+        composeRule.onNode(hasSetTextAction()).performTextInput("title")
+        composeRule.waitForIdle()
+        composeRule.runOnUiThread { composeRule.activity.onBackPressedDispatcher.onBackPressed() }
+        composeRule.waitForIdle()
+        assertEquals("", queries.last())
+        assertFalse(composeRule.activity.isFinishing)
     }
 
     @Test
     fun `a very long text is not accepted`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false, query = "title"))
+        show()
+        composeRule.onNode(hasSetTextAction()).performTextInput("title")
 
         composeRule.onNode(hasSetTextAction()).performTextInput("x".repeat(10_000))
 
@@ -233,157 +364,136 @@ class AlbumsScreenTest {
 
     @Test
     fun `a search without results names the text and can be cleared`() {
-        show(AlbumsContent.Albums(emptyList(), updateFailed = false, onlyFavorites = true, query = " xyz "))
+        show()
+        composeRule.onNode(hasSetTextAction()).performTextInput("xyz")
+        showResults(emptyList(), query = "xyz")
 
         composeRule.onNodeWithText("No results for “xyz”").assertIsDisplayed()
-        composeRule.onNodeWithText("No favourites yet").assertDoesNotExist()
         composeRule.onNodeWithText("Clear search").performClick()
 
-        composeRule.onNode(hasSetTextAction()).assert(hasText("xyz").not())
+        composeRule.waitForIdle()
         assertEquals("", queries.last())
     }
 
     @Test
-    fun `the number of albums is announced`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false, query = "title"))
-
-        composeRule.onNodeWithContentDescription("2 albums").assert(isPoliteLiveRegion)
-    }
-
-    @Test
     fun `each search starts from the top, and clearing it returns to the same position`() {
-        val many = List(50) { albums.first().copy(id = it + 1, title = "title ${it + 1}") }
-        var query by mutableStateOf("")
-        composeRule.setContent {
-            SparkTheme {
-                AlbumsScreen(
-                    uiState = AlbumsUiState(AlbumsContent.Albums(many, updateFailed = false, query = query)),
-                    onAlbumClick = {},
-                    onRefresh = {},
-                    onFavoriteChange = { _, _ -> },
-                    onOnlyFavoritesChange = {},
-                    onQueryChange = { query = it },
-                )
-            }
-        }
-        val list = composeRule.onNode(hasScrollToIndexAction())
-        list.performScrollToIndex(30)
+        show()
+        grid().performScrollToIndex(60)
 
-        composeRule.onNode(hasSetTextAction()).performTextInput("t")
+        showResults(tracks, query = "t")
         composeRule.onNodeWithText("title 1").assertIsDisplayed()
-        list.performScrollToIndex(20)
-        composeRule.onNode(hasSetTextAction()).performTextInput("i")
+        grid().performScrollToIndex(20)
+        showResults(tracks, query = "ti")
         composeRule.onNodeWithText("title 1").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Clear search").performClick()
+        albumsState = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed = false))
 
-        composeRule.onNodeWithText("title 31").assertIsDisplayed()
+        composeRule.onNodeWithText("Album #61").assertIsDisplayed()
     }
 
     @Test
-    fun `a failed update is announced`() {
-        show(AlbumsContent.Albums(albums, updateFailed = true))
+    fun `a failed update keeps the albums, is announced and offers a retry`() {
+        albumsState = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed = true))
+        show()
 
+        composeRule.onNodeWithText("Album #1").assertIsDisplayed()
         composeRule.onNode(isPoliteLiveRegion and hasAnyDescendant(hasText("Couldn't update. Showing saved albums.")))
             .assertIsDisplayed()
-    }
-
-    @Test
-    fun `the refresh button keeps its label while refreshing`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false), isRefreshing = true)
-
-        composeRule.onNodeWithContentDescription("Refresh")
-            .assertHasClickAction()
-            .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Updating"))
-    }
-
-    @Test
-    fun `a failed update keeps the albums and offers a retry`() {
-        show(AlbumsContent.Albums(albums, updateFailed = true))
-
-        composeRule.onNodeWithText("title 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Couldn't update. Showing saved albums.").assertIsDisplayed()
         composeRule.onNodeWithText("Retry").performClick()
 
         assertEquals(1, refreshCount)
     }
 
     @Test
-    fun `an error offers to try again`() {
-        show(AlbumsContent.Error)
-
+    fun `an error and an empty feed offer to try again, without a search field`() {
+        albumsState = AlbumsUiState(AlbumsContent.Error)
+        show()
         composeRule.onNodeWithText("Couldn't load albums").assertIsDisplayed()
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
         composeRule.onNodeWithText("Try again").performClick()
 
-        assertEquals(1, refreshCount)
-    }
-
-    @Test
-    fun `an empty feed offers to refresh`() {
-        show(AlbumsContent.Empty)
-
+        albumsState = AlbumsUiState(AlbumsContent.Empty)
         composeRule.onNodeWithText("No albums yet").assertIsDisplayed()
-        composeRule.onNodeWithText("Refresh").performClick()
+        composeRule.onNode(hasSetTextAction()).assertDoesNotExist()
+        composeRule.onNodeWithText("Try again").performClick()
 
-        assertEquals(1, refreshCount)
+        assertEquals(2, refreshCount)
     }
 
     @Test
-    fun `the top bar refreshes the albums`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false))
+    fun `loading is announced`() {
+        albumsState = AlbumsUiState(AlbumsContent.Loading)
+        show()
 
-        composeRule.onNodeWithContentDescription("Refresh").performClick()
-
-        assertEquals(1, refreshCount)
+        composeRule.onNodeWithContentDescription("Loading albums").assertIsDisplayed().assert(isPoliteLiveRegion)
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h800dp")
-    fun `narrow screens use one column`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false))
+    fun `phones use two columns and a margin of 16 dp`() {
+        show()
 
-        assertTrue(topOf("title 2") > topOf("title 1"))
+        assertEquals(2, columns())
+        assertEquals(16.dp, boundsOf("Album #1").left)
     }
 
     @Test
-    @Config(qualifiers = "w600dp-h400dp")
-    fun `wide screens use two columns`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false))
+    @Config(qualifiers = "w720dp-h1000dp")
+    fun `medium screens use three columns and a margin of 32 dp`() {
+        show()
 
-        assertEquals(topOf("title 1"), topOf("title 2"))
+        assertEquals(3, columns())
+        assertEquals(32.dp, boundsOf("Album #1").left)
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h800dp")
-    fun `narrow screens show the search above the filter`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false))
+    @Config(qualifiers = "w891dp-h411dp")
+    fun `wide screens use five columns and a margin of 64 dp, and results use two`() {
+        show()
+        assertEquals(5, columns())
+        assertEquals(64.dp, boundsOf("Album #1").left)
 
-        assertTrue(boundsOfSearch().bottom <= topOf("Favourites"))
+        showResults(tracks)
+        assertEquals(boundsOf("title 1").top, boundsOf("title 2").top)
     }
 
-    @Test
-    @Config(qualifiers = "w600dp-h400dp")
-    fun `wide screens show the search and the filter on one line`() {
-        show(AlbumsContent.Albums(albums, updateFailed = false))
-
-        assertTrue(topOf("Favourites") in boundsOfSearch().run { top..bottom })
+    private fun columns() = albums.take(8).count { album ->
+        val name = "Album #${album.id}"
+        val isComposed = composeRule.onAllNodesWithText(name).fetchSemanticsNodes().isNotEmpty()
+        isComposed && boundsOf(name).top == boundsOf("Album #1").top
     }
 
-    private fun boundsOfSearch() = composeRule.onNode(hasSetTextAction()).getUnclippedBoundsInRoot()
+    private fun boundsOf(text: String) = composeRule.onNodeWithText(text).getUnclippedBoundsInRoot()
 
-    private fun topOf(text: String) = composeRule.onNodeWithText(text).getUnclippedBoundsInRoot().top
+    private fun grid() = composeRule.onNode(hasScrollToIndexAction())
 
     private val isPoliteLiveRegion =
         SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite)
 
-    private fun show(content: AlbumsContent, isRefreshing: Boolean = false) = composeRule.setContent {
+    private fun showResults(tracks: List<Track>, query: String = "title", favoriteIds: Set<Int> = emptySet()) {
+        val search = SearchResults(query, tracks, favoriteIds)
+        albumsState = AlbumsUiState(AlbumsContent.Loaded(albums, updateFailed = false, search = search))
+    }
+
+    private fun ignoreDoubleTapTime() {
+        composeRule.waitForIdle()
+        composeRule.mainClock.advanceTimeBy(500)
+    }
+
+    private fun show() = composeRule.setContent { TestScreen() }
+
+    @Composable
+    private fun TestScreen(albums: AlbumsUiState = albumsState) {
         SparkTheme {
             AlbumsScreen(
-                uiState = AlbumsUiState(content, isRefreshing),
+                albums = albums,
+                favorites = favoritesState,
                 onAlbumClick = { clickedAlbums += it },
+                onTrackClick = { clickedTracks += it },
                 onRefresh = { refreshCount++ },
-                onFavoriteChange = { id, isFavorite -> favoriteChanges += id to isFavorite },
-                onOnlyFavoritesChange = { filterChanges += it },
                 onQueryChange = { queries += it },
+                onFavoriteChange = { id, isFavorite -> favoriteChanges += id to isFavorite },
+                onRemoveFavorite = { removedFavorites += it },
+                onUndoRemove = { undoCount++ },
+                onUndoExpired = { expiredCount++ },
             )
         }
     }

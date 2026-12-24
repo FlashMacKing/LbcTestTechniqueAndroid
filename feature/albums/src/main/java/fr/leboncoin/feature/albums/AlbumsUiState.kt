@@ -1,7 +1,9 @@
 package fr.leboncoin.feature.albums
 
 import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 
+/** [isRefreshing] is true only for an update the user asked for. The one at start is silent. */
 data class AlbumsUiState(
     val content: AlbumsContent = AlbumsContent.Loading,
     val isRefreshing: Boolean = false,
@@ -18,12 +20,17 @@ sealed interface AlbumsContent {
     /** The load succeeded with no albums. */
     data object Empty : AlbumsContent
 
-    /** [albums] is empty when no title matches [query], or when [onlyFavorites] is on and there are no favourites. */
-    data class Albums(
+    /** [search] is null while the user is not searching. */
+    data class Loaded(
         val albums: List<Album>,
         val updateFailed: Boolean,
-        val favoriteIds: Set<Int> = emptySet(),
-        val onlyFavorites: Boolean = false,
-        val query: String = "",
+        val search: SearchResults? = null,
     ) : AlbumsContent
 }
+
+/** [tracks] is empty when no title matches [query]. */
+data class SearchResults(
+    val query: String,
+    val tracks: List<Track>,
+    val favoriteIds: Set<Int> = emptySet(),
+)

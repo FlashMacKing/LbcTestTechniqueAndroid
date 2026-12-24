@@ -28,8 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -51,42 +49,46 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.ArrowLeft
 import com.adevinta.spark.icons.ImageOutline
 import com.adevinta.spark.icons.SparkIcons
+import com.adevinta.spark.tokens.Layout
 import fr.leboncoin.core.ui.FavoriteButton
 import fr.leboncoin.core.ui.ScreenMessage
-import fr.leboncoin.domain.model.Album
+import fr.leboncoin.core.ui.columnsFor
+import fr.leboncoin.domain.model.Track
 
 private val ScreenPadding = 16.dp
-private val SideBySideMinWidth = 600.dp
 private val MinImageSize = 160.dp
 
 @Composable
-internal fun AlbumDetailRoute(
+internal fun TrackDetailRoute(
     onBack: () -> Unit,
     onBackToAlbums: () -> Unit,
-    onTrackClick: (Album) -> Unit,
+    onTrackClick: (Track) -> Unit,
+    onAlbumClick: (albumId: Int) -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: AlbumDetailViewModel = hiltViewModel(),
+    viewModel: TrackDetailViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    AlbumDetailScreen(
+    TrackDetailScreen(
         uiState = uiState,
         onBack = onBack,
         onBackToAlbums = onBackToAlbums,
         onFavoriteChange = viewModel::setFavorite,
         onTrackClick = onTrackClick,
+        onAlbumClick = onAlbumClick,
         modifier = modifier,
     )
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalSparkApi::class)
 @Composable
-internal fun AlbumDetailScreen(
-    uiState: AlbumDetailUiState,
+internal fun TrackDetailScreen(
+    uiState: TrackDetailUiState,
     onBack: () -> Unit,
     onBackToAlbums: () -> Unit,
     onFavoriteChange: (Boolean) -> Unit,
-    onTrackClick: (Album) -> Unit,
+    onTrackClick: (Track) -> Unit,
+    onAlbumClick: (albumId: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The default insets ignore the camera cutout, which covers content in landscape.
@@ -105,10 +107,10 @@ internal fun AlbumDetailScreen(
                     )
                 },
                 actions = {
-                    if (uiState is AlbumDetailUiState.Content) {
+                    if (uiState is TrackDetailUiState.Content) {
                         FavoriteButton(
                             isFavorite = uiState.isFavorite,
-                            title = uiState.album.title,
+                            title = uiState.track.title,
                             onFavoriteChange = onFavoriteChange,
                         )
                     }
@@ -119,8 +121,8 @@ internal fun AlbumDetailScreen(
     ) { contentPadding ->
         val contentModifier = Modifier.padding(contentPadding)
         when (uiState) {
-            AlbumDetailUiState.Loading -> LoadingAlbum(contentModifier)
-            AlbumDetailUiState.NotFound -> ScreenMessage(
+            TrackDetailUiState.Loading -> LoadingTrack(contentModifier)
+            TrackDetailUiState.NotFound -> ScreenMessage(
                 icon = SparkIcons.ImageOutline,
                 title = stringResource(R.string.detail_not_found_title),
                 message = stringResource(R.string.detail_not_found_message),
@@ -128,34 +130,35 @@ internal fun AlbumDetailScreen(
                 onAction = onBackToAlbums,
                 modifier = contentModifier,
             )
-            is AlbumDetailUiState.Content -> AlbumContent(uiState, onTrackClick, contentModifier)
+            is TrackDetailUiState.Content -> TrackContent(uiState, onTrackClick, onAlbumClick, contentModifier)
         }
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AlbumContent(
-    content: AlbumDetailUiState.Content,
-    onTrackClick: (Album) -> Unit,
+private fun TrackContent(
+    content: TrackDetailUiState.Content,
+    onTrackClick: (Track) -> Unit,
+    onAlbumClick: (albumId: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val album = content.album
+    val track = content.track
     // After the last track there is no next one, so the row starts at the first.
-    val nextTrack = content.otherTracks.indexOfFirst { it.id > album.id }.coerceAtLeast(0)
+    val nextTrack = content.otherTracks.indexOfFirst { it.id > track.id }.coerceAtLeast(0)
     // Held here, so the row keeps its position when a rotation changes the layout.
     val tracksState = rememberLazyListState(initialFirstVisibleItemIndex = nextTrack)
     ImageAndText(
         modifier = modifier,
-        image = { AlbumImage(album.imageUrl, album.thumbnailUrl, it) },
+        image = { TrackImage(track.imageUrl, track.thumbnailUrl, it) },
         text = {
-            Text(text = album.title, style = SparkTheme.typography.headline2)
+            Text(text = track.title, style = SparkTheme.typography.headline2)
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                TagTinted(text = stringResource(R.string.detail_album_number, album.albumId))
-                TagTinted(text = stringResource(R.string.detail_track_number, album.id))
+                TagTinted(text = stringResource(R.string.detail_album_number, track.albumId))
+                TagTinted(text = stringResource(R.string.detail_track_number, track.id))
             }
         },
         belowText = { padding ->
@@ -164,6 +167,7 @@ private fun AlbumContent(
                     tracks = content.otherTracks,
                     state = tracksState,
                     onTrackClick = onTrackClick,
+                    onSeeAllClick = { onAlbumClick(track.albumId) },
                     contentPadding = padding,
                     modifier = Modifier.padding(top = 12.dp),
                 )
@@ -173,7 +177,7 @@ private fun AlbumContent(
 }
 
 @Composable
-private fun LoadingAlbum(modifier: Modifier = Modifier) {
+private fun LoadingTrack(modifier: Modifier = Modifier) {
     val description = stringResource(R.string.detail_loading)
     ImageAndText(
         modifier = modifier.clearAndSetSemantics {
@@ -210,30 +214,31 @@ private fun ImageAndText(
     modifier: Modifier = Modifier,
     belowText: @Composable (PaddingValues) -> Unit = {},
 ) {
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val sideMargin = Layout.bodyMargin
+    val isSideBySide = columnsFor(narrow = 1, medium = 2, wide = 2) == 2
     BoxWithConstraints(modifier.fillMaxSize()) {
         val scrollModifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(vertical = ScreenPadding)
-        if (windowWidth >= SideBySideMinWidth) {
+        if (isSideBySide) {
             // As large as possible while the whole image stays visible.
-            val imageSize = minOf(maxWidth / 2, maxHeight - ScreenPadding * 2).coerceAtLeast(MinImageSize)
-            Row(scrollModifier.padding(start = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            val imageSize = minOf(maxWidth / 2 - sideMargin, maxHeight - ScreenPadding * 2).coerceAtLeast(MinImageSize)
+            Row(scrollModifier.padding(start = sideMargin), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 image(Modifier.size(imageSize))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(
-                        modifier = Modifier.padding(end = ScreenPadding),
+                        modifier = Modifier.padding(end = sideMargin),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         content = text,
                     )
-                    belowText(PaddingValues(end = ScreenPadding))
+                    belowText(PaddingValues(end = sideMargin))
                 }
             }
         } else {
             Column(scrollModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(
-                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                    modifier = Modifier.padding(horizontal = sideMargin),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     image(
@@ -243,13 +248,13 @@ private fun ImageAndText(
                     )
                     text()
                 }
-                belowText(PaddingValues(horizontal = ScreenPadding))
+                belowText(PaddingValues(horizontal = sideMargin))
             }
         }
     }
 }
 
-private val previewAlbum = Album(
+private val previewTrack = Track(
     id = 1,
     albumId = 1,
     title = "accusamus beatae ad facilis cum similique qui sunt",
@@ -262,30 +267,31 @@ private val previewAlbum = Album(
 @Preview(fontScale = 1.3f)
 @Composable
 private fun ContentPreview() = ScreenPreview(
-    AlbumDetailUiState.Content(
-        album = previewAlbum,
+    TrackDetailUiState.Content(
+        track = previewTrack,
         isFavorite = true,
-        otherTracks = List(5) { previewAlbum.copy(id = it + 2) },
+        otherTracks = List(5) { previewTrack.copy(id = it + 2) },
     )
 )
 
 @Preview
 @Composable
-private fun LoadingPreview() = ScreenPreview(AlbumDetailUiState.Loading)
+private fun LoadingPreview() = ScreenPreview(TrackDetailUiState.Loading)
 
 @Preview
 @Composable
-private fun NotFoundPreview() = ScreenPreview(AlbumDetailUiState.NotFound)
+private fun NotFoundPreview() = ScreenPreview(TrackDetailUiState.NotFound)
 
 @Composable
-private fun ScreenPreview(uiState: AlbumDetailUiState) {
+private fun ScreenPreview(uiState: TrackDetailUiState) {
     SparkTheme {
-        AlbumDetailScreen(
+        TrackDetailScreen(
             uiState = uiState,
             onBack = {},
             onBackToAlbums = {},
             onFavoriteChange = {},
             onTrackClick = {},
+            onAlbumClick = {},
         )
     }
 }

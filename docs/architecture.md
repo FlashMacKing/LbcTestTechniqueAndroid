@@ -7,7 +7,7 @@ This document sums up how the app is built and why. Lasting decisions have their
 - **Clean Architecture layers** split the app into presentation, domain and data.
 - **MVVM with one-way data flow** is used inside the presentation layer.
 - **Offline first:** the screens only read from the database, and the network only refreshes it.
-- **Six Gradle modules** make the compiler enforce these boundaries.
+- **Seven Gradle modules** make the compiler enforce these boundaries.
 
 ## Modules
 
@@ -17,6 +17,7 @@ An arrow means "depends on".
 graph TD
     subgraph Presentation
         albums[":feature:albums"]
+        album[":feature:album"]
         detail[":feature:detail"]
         ui[":core:ui"]
     end
@@ -29,12 +30,15 @@ graph TD
     app[":app"]
 
     app --> albums
+    app --> album
     app --> detail
     app --> data
     app --> domain
     albums --> ui
+    album --> ui
     detail --> ui
     albums --> domain
+    album --> domain
     detail --> domain
     data --> domain
 ```
@@ -42,37 +46,40 @@ graph TD
 | Module | Contains | Does not know about |
 |---|---|---|
 | `:app` | Startup, the single activity, navigation between features, analytics | How data is stored or downloaded |
-| `:feature:albums` | List, search, filter, their ViewModel and state | `:data`, the detail screen |
-| `:feature:detail` | Detail screen with the other tracks, its ViewModel and state | `:data`, the list |
-| `:core:ui` | The heart button and the full-page message | Everything else |
+| `:feature:albums` | The first screen: albums and search in one tab, favourites in the other, with a ViewModel for each | `:data`, the other features |
+| `:feature:album` | The tracks of one album, their ViewModel and state | `:data`, the other features |
+| `:feature:detail` | One track with the others of its album, its ViewModel and state | `:data`, the other features |
+| `:core:ui` | The track row, heart button, full-page message and margins | Everything else |
 | `:data` | Network, database, repositories, Hilt modules | The screens |
-| `:domain` | `Album` and the repository contracts, in pure Kotlin | Everything else |
+| `:domain` | `Album`, `Track` and the repository contracts, in pure Kotlin | Everything else |
 
 `:app` is the only module that sees both the features and the data. Hilt uses it to give each ViewModel the real repositories.
 
-**Why not one module?** For two screens, one module would work. Separate modules stop a screen from calling the network by mistake, and let each feature be built and tested alone. The cost is more build files.
+**Why not one module?** For three screens, one module would work. Separate modules stop a screen from calling the network by mistake, and let each feature be built and tested alone. The cost is more build files.
 
 ## How data moves
 
 ```mermaid
 graph LR
-    api["JSON feed"] -->|AlbumDto| repo["DefaultAlbumRepository"]
-    repo -->|AlbumEntity| db[("Room")]
-    db -->|"Flow of Album"| vm["ViewModel"]
+    api["JSON feed"] -->|TrackDto| repo["DefaultAlbumRepository"]
+    repo -->|TrackEntity| db[("Room")]
+    db -->|"Flow of Album or Track"| vm["ViewModel"]
     db -->|"Flow of favourite ids"| vm
     vm -->|"StateFlow of UiState"| screen["Screen"]
-    screen -->|"events: refresh, heart, filter, search"| vm
+    screen -->|"events: refresh, heart, search"| vm
 ```
 
 State goes down to the screen, and events go up to the ViewModel. The one exception is the search field, which owns its text so that no typed letter is lost, and reports it to the ViewModel. A screen never changes its own data: it sends an event, the database changes, and the new state comes back through the same path.
 
-An album has three forms, so a change on one side does not spread to the others:
+The feed is one list of 5,000 tracks. The database groups them into 100 albums with a query, so nothing is stored twice. The table is still called `albums`, its name in the first version, because a new name would need a migration and change nothing for the user.
+
+A track has three forms, so a change on one side does not spread to the others:
 
 | Model | Where | Role |
 |---|---|---|
-| `AlbumDto` | `:data`, internal | The feed's format |
-| `AlbumEntity` | `:data`, internal | The database row |
-| `Album` | `:domain` | What the rest of the app uses |
+| `TrackDto` | `:data`, internal | The feed's format |
+| `TrackEntity` | `:data`, internal | The database row |
+| `Track` | `:domain` | What the rest of the app uses |
 
 ## Patterns
 
@@ -81,7 +88,7 @@ An album has three forms, so a change on one side does not spread to the others:
 | Repository | Contracts in `:domain`, implementations in `:data` | The screens do not know where data comes from, and tests replace it with a small fake |
 | Single source of truth | Room | One path to the screen, online or offline |
 | MVVM and one-way data flow | Features | State survives rotation, and each state can be tested without a device |
-| Sealed UI state | `AlbumsContent`, `AlbumDetailUiState` | Loading, error and content cannot be shown together by mistake |
+| Sealed UI state | `AlbumsContent`, `AlbumUiState`, `TrackDetailUiState` | Loading, error and content cannot be shown together by mistake |
 | Route and screen split | Each feature | The route gets the ViewModel. The screen takes plain values, so previews and tests are simple |
 | Dependency injection | Hilt | Classes receive what they need, and mistakes are found at compile time |
 
@@ -92,7 +99,7 @@ An album has three forms, so a change on one side does not spread to the others:
 | Situation | What the app does |
 |---|---|
 | **Rotation** | The ViewModel keeps the state. Nothing is downloaded again |
-| **Process death** | The open album, the search, the filter and the scroll position are restored, and data is read from the database |
+| **Process death** | The open screen, the tab, the search and the scroll position are restored, and data is read from the database |
 | **Offline with saved albums** | Shows them, with a notice and Retry |
 | **Offline with nothing saved** | Shows an error and Try again |
 | **Refresh fails halfway** | The transaction leaves the saved albums unchanged |
@@ -119,10 +126,10 @@ An album has three forms, so a change on one side does not spread to the others:
 ## Performance
 
 - The database is read and mapped away from the main thread.
-- The list is searched in memory, also away from the main thread.
-- The grid only builds the visible cards and uses stable keys.
-- A heart tap reads the favourite ids again, not the 5,000 albums.
-- Both screens share one image loader and its caches.
+- The first screen reads 100 albums. The 5,000 tracks are read only during a search, and searched away from the main thread.
+- The grids only build the visible items and use stable keys.
+- A heart tap in an album or in the results reads the favourite ids again, not the tracks.
+- All screens share one image loader and its caches.
 
 ## Tests
 
@@ -131,12 +138,12 @@ Tests run on the JVM, without a device or network. They cover the repositories, 
 ## Known limits
 
 - Each cold start downloads the whole feed, even when nothing changed. The feed sends an `ETag`, so this can be avoided later.
-- All albums stay in memory while the list is open. See [why there is no paging](adr/0002-no-paging-yet.md).
+- The first search of a visit reads all tracks into memory. See [why there is no pagination](adr/0002-no-paging-yet.md).
 - The release build is not minified yet, and performance has not been measured on a real phone.
 
 ## Decision records
 
 1. [Room is the source of truth for albums](adr/0001-room-as-source-of-truth.md)
-2. [No paging library yet](adr/0002-no-paging-yet.md)
+2. [No pagination](adr/0002-no-paging-yet.md)
 3. [One activity with Navigation Compose](adr/0003-one-activity-with-navigation-compose.md)
 4. [Favourites in their own table](adr/0004-favourites-in-their-own-table.md)

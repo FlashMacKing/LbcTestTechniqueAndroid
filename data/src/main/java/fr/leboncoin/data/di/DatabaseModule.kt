@@ -7,7 +7,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import fr.leboncoin.data.local.AlbumDao
+import fr.leboncoin.data.local.TrackDao
 import fr.leboncoin.data.local.AlbumDatabase
 import fr.leboncoin.data.local.FavoriteDao
 import javax.inject.Singleton
@@ -22,7 +22,7 @@ internal object DatabaseModule {
         Room.databaseBuilder(context, AlbumDatabase::class.java, "albums.db").build()
 
     @Provides
-    fun provideAlbumDao(database: AlbumDatabase): AlbumDao = database.albumDao()
+    fun provideAlbumDao(database: AlbumDatabase): TrackDao = database.trackDao()
 
     @Provides
     fun provideFavoriteDao(database: AlbumDatabase): FavoriteDao = database.favoriteDao()

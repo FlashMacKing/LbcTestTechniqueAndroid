@@ -47,7 +47,7 @@ class SystemBarsTest {
     val repository: AlbumRepository = FakeAlbumRepository()
 
     @BindValue
-    val favorites: FavoriteRepository = FakeFavoriteRepository()
+    val favorites: FavoriteRepository = FakeFavoriteRepository(FakeAlbumRepository().saved)
 
     @Test
     fun `the status bar is orange, and only the status bar`() = assertOrangeStatusBar()

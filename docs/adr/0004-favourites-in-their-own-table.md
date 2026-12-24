@@ -26,3 +26,7 @@ Each album update replaces every row of the `albums` table. Favourites belong to
 - The list keeps following the database while the details are open. Otherwise it would show an old heart for a moment on return.
 - Ids of albums that never return stay in the table. They take almost no space.
 - A failed save is logged and the heart does not change. The user gets no message.
+
+## Update, 2026-12-24
+
+The [redesign](../design/redesign.md) calls an item of the feed a track, so a favourite is a track. The tables are unchanged, and existing favourites remain. The Favourites tab uses a joined query, because it reads only the favourite tracks.

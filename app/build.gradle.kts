@@ -59,6 +59,7 @@ kotlin {
 dependencies {
     implementation(project(":domain"))
     implementation(project(":data"))
+    implementation(project(":feature:album"))
     implementation(project(":feature:albums"))
     implementation(project(":feature:detail"))
 

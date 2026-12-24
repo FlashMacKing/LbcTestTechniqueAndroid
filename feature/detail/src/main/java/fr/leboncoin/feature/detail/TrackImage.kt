@@ -43,7 +43,7 @@ private enum class ImageStatus { Loading, Loaded, Failed }
  * Decorative: the title is read next to it.
  */
 @Composable
-internal fun AlbumImage(imageUrl: String, thumbnailUrl: String, modifier: Modifier = Modifier) {
+internal fun TrackImage(imageUrl: String, thumbnailUrl: String, modifier: Modifier = Modifier) {
     var attempt by remember { mutableIntStateOf(0) }
 
     Box(modifier.clip(SparkTheme.shapes.large)) {

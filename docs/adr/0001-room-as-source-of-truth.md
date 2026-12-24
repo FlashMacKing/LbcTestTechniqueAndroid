@@ -25,3 +25,7 @@ The app must show its data offline, including after a restart. The feed has 5,00
 - It adds a database schema to maintain. Schemas are exported to `data/schemas/` so that future migrations can be tested.
 - Each cold start downloads and rewrites the whole feed, even when nothing changed. The feed sends an `ETag`, so a conditional request can avoid this later.
 - Favourites must live in their own table, because a refresh deletes every album row.
+
+## Update, 2026-12-24
+
+The [redesign](../design/redesign.md) calls an item of the feed a track. `observeAlbums()` now returns the 100 albums, grouped by a query, and `observeTracks()` returns the 5,000 tracks. The table is still called `albums`.

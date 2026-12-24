@@ -15,6 +15,7 @@ plugins {
 dependencies {
     kover(project(":domain"))
     kover(project(":data"))
+    kover(project(":feature:album"))
     kover(project(":feature:albums"))
     kover(project(":feature:detail"))
 }
@@ -32,7 +33,6 @@ kover {
                     "*.BuildConfig",
                     // Files that hold only composables
                     "*ScreenKt*",
-                    "*ItemKt*",
                     "*ImageKt*",
                     "*NavigationKt*",
                     "*_Factory",

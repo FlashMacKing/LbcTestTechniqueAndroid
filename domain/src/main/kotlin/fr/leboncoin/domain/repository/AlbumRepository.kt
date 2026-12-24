@@ -1,6 +1,7 @@
 package fr.leboncoin.domain.repository
 
 import fr.leboncoin.domain.model.Album
+import fr.leboncoin.domain.model.Track
 import kotlinx.coroutines.flow.Flow
 
 interface AlbumRepository {
@@ -8,16 +9,19 @@ interface AlbumRepository {
     /** Saved albums, ordered by id. Emits again after each change. */
     fun observeAlbums(): Flow<List<Album>>
 
-    /** One saved album, or null when it is not saved. Emits again when it changes. */
-    fun observeAlbum(id: Int): Flow<Album?>
+    /** Every saved track, ordered by id. Emits again after each change. */
+    fun observeTracks(): Flow<List<Track>>
 
     /** Saved tracks of one album, ordered by id. Emits again after each change. */
-    fun observeTracks(albumId: Int): Flow<List<Album>>
+    fun observeTracks(albumId: Int): Flow<List<Track>>
+
+    /** One saved track, or null when it is not saved. Emits again when it changes. */
+    fun observeTrack(id: Int): Flow<Track?>
 
     /**
      * Replaces the saved albums with the latest ones.
      *
-     * Returns how many albums were received. On failure, the saved albums are kept.
+     * Returns how many tracks were received. On failure, the saved albums are kept.
      */
     suspend fun refreshAlbums(): Result<Int>
 }
