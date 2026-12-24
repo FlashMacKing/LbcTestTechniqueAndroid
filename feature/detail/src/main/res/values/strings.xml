@@ -4,6 +4,7 @@
     <string name="detail_album_number">Album #%1$d</string>
     <string name="detail_track_number">Track #%1$d</string>
     <string name="detail_other_tracks">More from this album</string>
+    <string name="detail_see_all">See all</string>
     <string name="detail_loading">Loading track</string>
     <string name="detail_image_error">Couldn\'t load the image</string>
     <string name="detail_image_retry">Retry</string>

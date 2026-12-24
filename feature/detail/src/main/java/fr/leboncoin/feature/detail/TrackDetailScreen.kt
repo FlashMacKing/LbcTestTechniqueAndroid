@@ -28,8 +28,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -51,12 +49,13 @@ import com.adevinta.spark.components.text.Text
 import com.adevinta.spark.icons.ArrowLeft
 import com.adevinta.spark.icons.ImageOutline
 import com.adevinta.spark.icons.SparkIcons
+import com.adevinta.spark.tokens.Layout
 import fr.leboncoin.core.ui.FavoriteButton
 import fr.leboncoin.core.ui.ScreenMessage
+import fr.leboncoin.core.ui.columnsFor
 import fr.leboncoin.domain.model.Track
 
 private val ScreenPadding = 16.dp
-private val SideBySideMinWidth = 600.dp
 private val MinImageSize = 160.dp
 
 @Composable
@@ -64,6 +63,7 @@ internal fun TrackDetailRoute(
     onBack: () -> Unit,
     onBackToAlbums: () -> Unit,
     onTrackClick: (Track) -> Unit,
+    onAlbumClick: (albumId: Int) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: TrackDetailViewModel = hiltViewModel(),
 ) {
@@ -75,6 +75,7 @@ internal fun TrackDetailRoute(
         onBackToAlbums = onBackToAlbums,
         onFavoriteChange = viewModel::setFavorite,
         onTrackClick = onTrackClick,
+        onAlbumClick = onAlbumClick,
         modifier = modifier,
     )
 }
@@ -87,6 +88,7 @@ internal fun TrackDetailScreen(
     onBackToAlbums: () -> Unit,
     onFavoriteChange: (Boolean) -> Unit,
     onTrackClick: (Track) -> Unit,
+    onAlbumClick: (albumId: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     // The default insets ignore the camera cutout, which covers content in landscape.
@@ -128,7 +130,7 @@ internal fun TrackDetailScreen(
                 onAction = onBackToAlbums,
                 modifier = contentModifier,
             )
-            is TrackDetailUiState.Content -> TrackContent(uiState, onTrackClick, contentModifier)
+            is TrackDetailUiState.Content -> TrackContent(uiState, onTrackClick, onAlbumClick, contentModifier)
         }
     }
 }
@@ -138,6 +140,7 @@ internal fun TrackDetailScreen(
 private fun TrackContent(
     content: TrackDetailUiState.Content,
     onTrackClick: (Track) -> Unit,
+    onAlbumClick: (albumId: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val track = content.track
@@ -164,6 +167,7 @@ private fun TrackContent(
                     tracks = content.otherTracks,
                     state = tracksState,
                     onTrackClick = onTrackClick,
+                    onSeeAllClick = { onAlbumClick(track.albumId) },
                     contentPadding = padding,
                     modifier = Modifier.padding(top = 12.dp),
                 )
@@ -210,30 +214,31 @@ private fun ImageAndText(
     modifier: Modifier = Modifier,
     belowText: @Composable (PaddingValues) -> Unit = {},
 ) {
-    val windowWidth = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
+    val sideMargin = Layout.bodyMargin
+    val isSideBySide = columnsFor(narrow = 1, medium = 2, wide = 2) == 2
     BoxWithConstraints(modifier.fillMaxSize()) {
         val scrollModifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(vertical = ScreenPadding)
-        if (windowWidth >= SideBySideMinWidth) {
+        if (isSideBySide) {
             // As large as possible while the whole image stays visible.
-            val imageSize = minOf(maxWidth / 2, maxHeight - ScreenPadding * 2).coerceAtLeast(MinImageSize)
-            Row(scrollModifier.padding(start = ScreenPadding), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            val imageSize = minOf(maxWidth / 2 - sideMargin, maxHeight - ScreenPadding * 2).coerceAtLeast(MinImageSize)
+            Row(scrollModifier.padding(start = sideMargin), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                 image(Modifier.size(imageSize))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(
-                        modifier = Modifier.padding(end = ScreenPadding),
+                        modifier = Modifier.padding(end = sideMargin),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         content = text,
                     )
-                    belowText(PaddingValues(end = ScreenPadding))
+                    belowText(PaddingValues(end = sideMargin))
                 }
             }
         } else {
             Column(scrollModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(
-                    modifier = Modifier.padding(horizontal = ScreenPadding),
+                    modifier = Modifier.padding(horizontal = sideMargin),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     image(
@@ -243,7 +248,7 @@ private fun ImageAndText(
                     )
                     text()
                 }
-                belowText(PaddingValues(horizontal = ScreenPadding))
+                belowText(PaddingValues(horizontal = sideMargin))
             }
         }
     }
@@ -286,6 +291,7 @@ private fun ScreenPreview(uiState: TrackDetailUiState) {
             onBackToAlbums = {},
             onFavoriteChange = {},
             onTrackClick = {},
+            onAlbumClick = {},
         )
     }
 }

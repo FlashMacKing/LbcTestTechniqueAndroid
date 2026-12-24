@@ -1,19 +1,12 @@
 package fr.leboncoin.feature.detail
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.dropUnlessStarted
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import fr.leboncoin.core.ui.isWithinDoubleTap
 import fr.leboncoin.domain.model.Track
-import kotlinx.coroutines.delay
 
 fun NavController.navigateToTrackDetail(id: Int) = navigate(TrackDetailDestination(id))
 
@@ -22,6 +15,7 @@ fun NavGraphBuilder.trackDetailScreen(
     onBack: () -> Unit,
     onBackToAlbums: () -> Unit,
     onTrackClick: (Track) -> Unit,
+    onAlbumClick: (albumId: Int) -> Unit,
 ) {
     composable<TrackDetailDestination> { entry ->
         val canBeDoubleTap = isWithinDoubleTap()
@@ -35,21 +29,11 @@ fun NavGraphBuilder.trackDetailScreen(
                     onTrackClick(track)
                 }
             },
+            onAlbumClick = { albumId ->
+                if (!canBeDoubleTap && entry.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    onAlbumClick(albumId)
+                }
+            },
         )
     }
-}
-
-/**
- * True for a short time after the screen appears. The second tap of a double tap would otherwise open
- * the track that has just appeared under the finger.
- */
-@Composable
-private fun isWithinDoubleTap(): Boolean {
-    val timeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    var isWithin by remember { mutableStateOf(true) }
-    LaunchedEffect(Unit) {
-        delay(timeout)
-        isWithin = false
-    }
-    return isWithin
 }

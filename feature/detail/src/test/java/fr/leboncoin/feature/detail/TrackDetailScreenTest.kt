@@ -13,6 +13,7 @@ import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -53,6 +54,7 @@ class TrackDetailScreenTest {
     private val availableImages = mutableSetOf("large", "small")
     private var backCount = 0
     private var backToAlbumsCount = 0
+    private val openedAlbums = mutableListOf<Int>()
     private val clickedTracks = mutableListOf<Track>()
     private val tracks = List(50) { track.copy(id = it + 1, title = "track ${it + 1}") }
 
@@ -148,6 +150,7 @@ class TrackDetailScreenTest {
                     onBackToAlbums = {},
                     onFavoriteChange = { isFavorite = it },
                     onTrackClick = {},
+                    onAlbumClick = {},
                 )
             }
         }
@@ -240,6 +243,18 @@ class TrackDetailScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "w400dp-h800dp")
+    fun `each other track shows its number, and See all opens the album`() {
+        showWithTracks(openId = 7)
+
+        composeRule.onNodeWithContentDescription("track 8").assert(hasText("Track #8"))
+        composeRule.onNodeWithText("See all").performClick()
+
+        assertEquals(listOf(3), openedAlbums)
+        assertEquals(emptyList<Track>(), clickedTracks)
+    }
+
+    @Test
     fun `an album with one track has no row`() {
         show(TrackDetailUiState.Content(track, isFavorite = false))
 
@@ -271,6 +286,7 @@ class TrackDetailScreenTest {
                 onBackToAlbums = { backToAlbumsCount++ },
                 onFavoriteChange = {},
                 onTrackClick = { clickedTracks += it },
+                onAlbumClick = { openedAlbums += it },
             )
         }
     }

@@ -3,7 +3,7 @@ package fr.leboncoin.androidrecruitmenttestapp
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
-import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 
 @HiltAndroidTest
 @UninstallModules(RepositoryModule::class, DispatcherModule::class)
-@Config(application = HiltTestApplication::class)
+@Config(application = HiltTestApplication::class, qualifiers = "w400dp-h800dp")
 @RunWith(AndroidJUnit4::class)
 class AppNavigationTest {
 
@@ -53,63 +53,164 @@ class AppNavigationTest {
     val repository: AlbumRepository = fakeRepository
 
     @BindValue
-    val favorites: FavoriteRepository = FakeFavoriteRepository()
+    val favoriteRepository: FavoriteRepository = FakeFavoriteRepository(fakeRepository.saved)
 
-    /** Compose waits for the main thread only, so the list is filtered there. */
+    private val favorites = favoriteRepository as FakeFavoriteRepository
+
+    /** Compose waits for the main thread only, so the tracks are filtered there. */
     @BindValue
     @FilterDispatcher
     val filterDispatcher: CoroutineDispatcher = Dispatchers.Main
 
     @Test
-    fun `a favourite added in the details appears in the filtered list`() {
-        composeRule.onNodeWithText("title 2").performClick()
-        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
-        composeRule.onNodeWithContentDescription("Back").performClick()
-
-        composeRule.onNodeWithContentDescription("Favourite: title 2").assertIsOn()
-        composeRule.onNodeWithText("Favourites").performClick()
-
-        composeRule.onNodeWithText("title 2").assertIsDisplayed()
+    fun `an album opens its tracks, a track opens its details, and back returns step by step`() {
+        composeRule.onNodeWithText("Album #2").performClick()
+        composeRule.onNodeWithText("title 51").assertIsDisplayed()
         composeRule.onNodeWithText("title 1").assertDoesNotExist()
-    }
+        openTrack("title 52")
 
-    @Test
-    fun `an album opens its own details, and back returns to the list`() {
-        composeRule.onNodeWithText("title 2").performClick()
-
-        composeRule.onNodeWithText("Details").assertIsDisplayed()
-        composeRule.onNodeWithText("title 2").assertIsDisplayed()
-        composeRule.onNodeWithText("title 1").assertDoesNotExist()
-
-        composeRule.onNodeWithContentDescription("Back").performClick()
-
-        composeRule.onNodeWithText("title 1").assertIsDisplayed()
-        composeRule.onNodeWithText("Details").assertDoesNotExist()
+        back()
+        composeRule.onNodeWithText("title 51").assertIsDisplayed()
+        back()
+        composeRule.onNodeWithText("Album #1").assertIsDisplayed()
         assertEquals(1, fakeRepository.refreshCount)
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h800dp")
+    fun `a favourite added in the details appears everywhere, and Undo brings it back`() {
+        openAlbum(1)
+        openTrack("title 2")
+        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
+        back()
+        back()
+
+        composeRule.onNodeWithText("Favourites").performClick()
+        composeRule.onNodeWithText("title 2").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
+        composeRule.onNodeWithText("No favourites yet").assertIsDisplayed()
+
+        composeRule.activityRule.scenario.recreate()
+        composeRule.onNodeWithText("Undo").performClick()
+
+        composeRule.onNodeWithText("title 2").assertIsDisplayed()
+        composeRule.onNodeWithText("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun `See all returns to the album the user came from, without opening it twice`() {
+        openAlbum(1)
+        openTrack("title 2")
+        composeRule.onNodeWithContentDescription("title 3").performClick()
+        composeRule.onNodeWithText("title 3").assertIsDisplayed()
+        ignoreDoubleTapTime()
+
+        composeRule.onNodeWithText("See all").performClick()
+
+        composeRule.onNodeWithText("50 tracks").assertIsDisplayed()
+        back()
+        composeRule.onNodeWithText("Favourites").assertIsDisplayed()
+    }
+
+    @Test
+    fun `See all opens the album when the track was found by a search, and back returns to the results`() {
+        composeRule.onNode(hasSetTextAction()).performTextInput("title 52")
+        openTrack("title 52", useField = true)
+        ignoreDoubleTapTime()
+
+        composeRule.onNodeWithText("See all").performClick()
+
+        composeRule.onNodeWithText("Album #2").assertIsDisplayed()
+        composeRule.onNodeWithText("title 51").assertIsDisplayed()
+        back()
+        back()
+        composeRule.onNode(hasSetTextAction()).assert(hasText("title 52"))
+        composeRule.onNodeWithText("Album #2 · Track #52", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the selected tab, and the position in it, stay when the activity is recreated`() {
+        favorites.ids.value = (1..50).toSet()
+        composeRule.onNodeWithText("Favourites").performClick()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
+
+        composeRule.activityRule.scenario.recreate()
+
+        composeRule.onNodeWithText("Favourites").assertIsSelected()
+        composeRule.onNodeWithText("title 31").assertIsDisplayed()
+    }
+
+    @Test
+    fun `back from a track keeps the search and the position in its results`() {
+        composeRule.onNode(hasSetTextAction()).performTextInput("title 1")
+        // Finds 1, 10 to 19, 21, 31, 41, 51 and more.
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(10)
+        openTrack("title 19")
+        back()
+
+        composeRule.onNode(hasSetTextAction()).assert(hasText("title 1"))
+        composeRule.onNodeWithText("title 19").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the search stays when the activity is recreated, and clearing it returns to the old position`() {
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(60)
+        composeRule.onNode(hasSetTextAction()).performTextInput("title 2")
+
+        composeRule.activityRule.scenario.recreate()
+
+        composeRule.onNode(hasSetTextAction()).assert(hasText("title 2"))
+        composeRule.onNodeWithText("title 20").assertIsDisplayed()
+        composeRule.onNodeWithContentDescription("Clear search").performClick()
+        composeRule.onNodeWithText("Album #61").assertIsDisplayed()
+    }
+
+    @Test
+    fun `back returns to the same position in the albums and in the tracks`() {
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(60)
+        openAlbum(61)
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(41)
+        openTrack("title 3041")
+
+        composeRule.activityRule.scenario.recreate()
+        back()
+        composeRule.onNodeWithText("title 3041").assertIsDisplayed()
+        back()
+
+        composeRule.onNodeWithText("Album #61").assertIsDisplayed()
+    }
+
+    @Test
     fun `a track opened from another one goes back to it, also after the activity is recreated`() {
-        composeRule.onNodeWithText("title 2").performClick()
+        openAlbum(1)
+        openTrack("title 2")
         composeRule.onNodeWithContentDescription("title 3").performClick()
         composeRule.onNodeWithText("title 3").assertIsDisplayed()
 
         composeRule.activityRule.scenario.recreate()
         composeRule.onNodeWithText("title 3").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
 
         composeRule.onNodeWithText("Details").assertIsDisplayed()
         composeRule.onNodeWithText("title 2").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Back").performClick()
+    }
+
+    @Test
+    fun `a double tap on an album does not open the track that appears under the finger`() {
+        composeRule.onNodeWithText("Album #1").assertIsDisplayed()
+        composeRule.mainClock.autoAdvance = false
+        composeRule.onNodeWithText("Album #1").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.advanceTimeBy(200)
+        composeRule.onNodeWithText("title 2").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.mainClock.autoAdvance = true
+
+        composeRule.onNodeWithText("50 tracks").assertIsDisplayed()
         composeRule.onNodeWithText("Details").assertDoesNotExist()
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h800dp")
     fun `a double tap on a track opens one screen, not the track that appears under the finger`() {
-        composeRule.onNodeWithText("title 2").performClick()
-        composeRule.onNodeWithText("Details").assertIsDisplayed()
+        openAlbum(1)
+        openTrack("title 2")
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithContentDescription("title 3").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(200)
@@ -121,15 +222,14 @@ class AppNavigationTest {
         composeRule.mainClock.autoAdvance = true
 
         composeRule.onNodeWithText("title 3").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Back").performClick()
+        back()
         composeRule.onNodeWithText("title 2").assertIsDisplayed()
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h800dp")
     fun `a second track can be opened before the opening animation ends`() {
-        composeRule.onNodeWithText("title 2").performClick()
-        composeRule.onNodeWithText("Details").assertIsDisplayed()
+        openAlbum(1)
+        openTrack("title 2")
         composeRule.mainClock.autoAdvance = false
         composeRule.onNodeWithContentDescription("title 3").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(500)
@@ -143,9 +243,9 @@ class AppNavigationTest {
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h800dp")
-    fun `back to albums skips the tracks opened before`() {
-        composeRule.onNodeWithText("title 2").performClick()
+    fun `back to albums skips the screens opened before`() {
+        openAlbum(1)
+        openTrack("title 2")
         composeRule.onNodeWithContentDescription("title 3").performClick()
         composeRule.onNodeWithText("title 3").assertIsDisplayed()
 
@@ -153,105 +253,43 @@ class AppNavigationTest {
         composeRule.onNodeWithText("Back to albums").performClick()
 
         composeRule.onNodeWithText("Details").assertDoesNotExist()
-        composeRule.onNodeWithText("title 1").assertIsDisplayed()
+        composeRule.onNodeWithText("Album #2").assertIsDisplayed()
     }
 
     @Test
-    @Config(qualifiers = "w400dp-h800dp")
     fun `the row of tracks keeps its position and still works after a rotation`() {
-        composeRule.onNodeWithText("title 2").performClick()
+        openAlbum(1)
+        openTrack("title 2")
         composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
 
         RuntimeEnvironment.setQualifiers("w800dp-h400dp")
         composeRule.activityRule.scenario.recreate()
 
         composeRule.onNodeWithContentDescription("title 32").assertIsDisplayed()
-        // Tracks ignore taps for a short time after the screen appears.
-        composeRule.mainClock.advanceTimeBy(500)
+        ignoreDoubleTapTime()
         composeRule.onNodeWithContentDescription("title 32").performClick()
         composeRule.onNodeWithText("title 32").assertIsDisplayed()
     }
 
     @Test
-    fun `the filter stays on when the activity is recreated`() {
-        composeRule.onNodeWithContentDescription("Favourite: title 2").performClick()
-        composeRule.onNodeWithText("Favourites").performClick()
-
-        composeRule.activityRule.scenario.recreate()
-
-        composeRule.onNodeWithText("title 2").assertIsDisplayed()
-        composeRule.onNodeWithText("title 1").assertDoesNotExist()
-    }
-
-    @Test
-    fun `back from the details keeps the search and the position in its results`() {
-        composeRule.onNode(hasSetTextAction()).performTextInput("title 1")
-        // Finds 1, 10 to 19, 21, 31 and 41.
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(10)
-        composeRule.onNodeWithText("title 19").performClick()
-        composeRule.onNodeWithText("Details").assertIsDisplayed()
-
-        composeRule.onNodeWithContentDescription("Back").performClick()
-
-        composeRule.onNode(hasSetTextAction()).assert(hasText("title 1"))
-        composeRule.onNodeWithText("title 19").assertIsDisplayed()
-    }
-
-    @Test
-    fun `the search stays when the activity is recreated, and clearing it returns to the old position`() {
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
-        composeRule.onNode(hasSetTextAction()).performTextInput("title 2")
-
-        composeRule.activityRule.scenario.recreate()
-
-        composeRule.onNode(hasSetTextAction()).assert(hasText("title 2"))
-        composeRule.onNodeWithContentDescription("14 albums").assertIsDisplayed()
-        composeRule.onNodeWithContentDescription("Clear search").performClick()
-        composeRule.onNodeWithText("title 31").assertIsDisplayed()
-    }
-
-    @Test
-    fun `the same album stays open when the activity is recreated`() {
-        composeRule.onNodeWithText("title 2").performClick()
-        composeRule.onNodeWithText("Details").assertIsDisplayed()
-
-        composeRule.activityRule.scenario.recreate()
-
-        composeRule.onNodeWithText("Details").assertIsDisplayed()
-        composeRule.onNodeWithText("title 2").assertIsDisplayed()
-    }
-
-    @Test
-    fun `back returns to the same position in the list`() {
-        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(30)
-        composeRule.onNodeWithText("title 31").performClick()
-        composeRule.onNodeWithText("Details").assertIsDisplayed()
-
-        composeRule.onNodeWithContentDescription("Back").performClick()
-
-        composeRule.onNodeWithText("title 31").assertIsDisplayed()
-    }
-
-    @Test
     fun `tapping two albums at once opens only the first`() {
-        val second = composeRule.onNodeWithText("title 2").fetchSemanticsNode()
+        val second = composeRule.onNodeWithText("Album #2").fetchSemanticsNode()
         composeRule.mainClock.autoAdvance = false
 
-        composeRule.onNodeWithText("title 1").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("Album #1").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.runOnUiThread { second.config[SemanticsActions.OnClick].action?.invoke() }
         composeRule.mainClock.autoAdvance = true
 
         composeRule.onNodeWithText("title 1").assertIsDisplayed()
-        composeRule.onNodeWithText("title 2").assertDoesNotExist()
-        composeRule.onNodeWithContentDescription("Back").performClick()
-        composeRule.onNodeWithText("Details").assertDoesNotExist()
+        back()
+        composeRule.onNodeWithText("Album #2").assertIsDisplayed()
     }
 
     @Test
-    fun `back works during the opening animation, and a second tap keeps the list open`() {
-        composeRule.onNodeWithText("title 1").assertIsDisplayed()
+    fun `back works during the opening animation, and a second tap keeps the app open`() {
+        composeRule.onNodeWithText("Album #1").assertIsDisplayed()
         composeRule.mainClock.autoAdvance = false
-        composeRule.onNodeWithText("title 1").performSemanticsAction(SemanticsActions.OnClick)
+        composeRule.onNodeWithText("Album #1").performSemanticsAction(SemanticsActions.OnClick)
         composeRule.mainClock.advanceTimeBy(100)
         val back = composeRule.onNodeWithContentDescription("Back").fetchSemanticsNode()
 
@@ -260,7 +298,29 @@ class AppNavigationTest {
         }
         composeRule.mainClock.autoAdvance = true
 
-        composeRule.onNodeWithText("Details").assertDoesNotExist()
-        composeRule.onNodeWithText("title 2").assertIsDisplayed()
+        composeRule.onNodeWithText("title 1").assertDoesNotExist()
+        composeRule.onNodeWithText("Album #2").assertIsDisplayed()
     }
+
+    private fun openAlbum(id: Int) {
+        composeRule.onNodeWithText("Album #$id").performClick()
+        composeRule.onNodeWithText("50 tracks").assertIsDisplayed()
+        ignoreDoubleTapTime()
+    }
+
+    /** With [useField], the search field shows the same text as the track. */
+    private fun openTrack(title: String, useField: Boolean = false) {
+        if (useField) {
+            composeRule.onNode(hasText(title) and !hasSetTextAction()).performClick()
+        } else {
+            composeRule.onNodeWithText(title).performClick()
+        }
+        composeRule.onNodeWithText("Details").assertIsDisplayed()
+        ignoreDoubleTapTime()
+    }
+
+    private fun back() = composeRule.onNodeWithContentDescription("Back").performClick()
+
+    /** Screens ignore taps on tracks for a short time after they appear. */
+    private fun ignoreDoubleTapTime() = composeRule.mainClock.advanceTimeBy(500)
 }
