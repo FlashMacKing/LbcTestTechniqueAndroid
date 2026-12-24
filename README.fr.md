@@ -319,7 +319,7 @@ Ce tableau résume toute la préparation de la release. **À venir** signifie qu
 | **Sauvegarde** | Des favoris qui suivent l'utilisateur sur un nouveau téléphone | Fait |
 | **Rapports de plantage** | Un service qui signale à l'équipe les plantages et les écrans lents | À venir |
 | **Vrai téléphone** | La version release utilisée sur un vrai téléphone | Fait |
-| **Anciens téléphones** | Des tests sur l'API 24 | À venir |
+| **Anciens téléphones** | Testée sur Android 7 (API 24), la plus ancienne version acceptée | Fait |
 | **Analytics** | Un vrai service à la place du log | À venir |
 
 L'application réduite a été testée sur l'émulateur avec une clé de test : parcours principal, rotation, arrêt du processus, redémarrage hors ligne, sauvegarde et restauration, et 3 000 actions aléatoires, sans plantage.
@@ -437,7 +437,7 @@ graph LR
 
 | Version | Nouveau pour l'utilisateur | Pourquoi à ce moment |
 |---|---|---|
-| **1.1 Pour tous** | L'application en français, testée sur Android 7, avec des plantages signalés à l'équipe | Corriger d'abord ce qui exclut des personnes |
+| **1.1 Pour tous** | L'application en français, avec des plantages signalés à l'équipe | Corriger d'abord ce qui exclut des personnes |
 | **1.2 Mes favoris** | Trier, chercher et partager ses favoris, et garder un album entier | Beaucoup de valeur pour peu de travail, car les favoris existent déjà |
 | **1.3 Découvrir** | Un badge « Nouveau », une notification facultative, les morceaux vus récemment, et un geste pour passer d'un morceau à l'autre | Donne une raison de revenir |
 | **2.0 Partout** | Les mêmes favoris sur tous les appareils, une mise en page pour tablette, et des liens qui ouvrent l'application | Demande un compte et un serveur, donc vient en dernier |

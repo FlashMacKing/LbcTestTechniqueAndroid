@@ -12,7 +12,7 @@ graph LR
 
 | Version | Goal | Features | Effort |
 |---|---|---|---|
-| [**1.1 For everyone**](#11-for-everyone) | No one is left out | French, older phones, crash reports | Small |
+| [**1.1 For everyone**](#11-for-everyone) | No one is left out | French, crash reports | Small |
 | [**1.2 My favourites**](#12-my-favourites) | Find and share what I saved | Sort, search, share, favourite albums | Medium |
 | [**1.3 Discover**](#13-discover) | See what is new | "New" badge, notification, recently viewed, swipe | Medium |
 | [**2.0 Everywhere**](#20-everywhere) | Continue on another device | Account, tablet layout, links | Large |
@@ -27,15 +27,14 @@ graph LR
 
 ## 1.1 For everyone
 
-> "I can use the app in my language and on my old phone, and it does not crash."
+> "I can use the app in my language, and it does not crash."
 
 | Feature | Today | After | Effort |
 |---|---|---|---|
 | **French** | The app is only in English | It follows the language of the phone | Small |
-| **Older phones** | Made for Android 7, but never tested on it | Tested on Android 7, with its problems fixed | Medium |
 | **Crash reports** | The team learns about a crash only if someone complains | The team sees it, and corrects it in the next version | Small |
 
-- **To build it:** a second set of texts, an Android 7 emulator in the tests, and a crash report service that asks for consent.
+- **To build it:** a second set of texts, and a crash report service that asks for consent.
 - **Main risk:** French texts are longer, so every screen must be checked with large text.
 - **It worked if:** at least 99.5% of sessions have no crash.
 

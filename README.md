@@ -317,7 +317,7 @@ This table is the whole release setup. **Next** means that it is not built yet, 
 | **Backup** | Favourites that follow the user to a new phone | Done |
 | **Crash reports** | A service that tells the team about crashes and slow screens | Next |
 | **Real phone** | The release version used on a real phone | Done |
-| **Older phones** | Tests on API 24 | Next |
+| **Older phones** | Tested on Android 7 (API 24), the oldest supported version | Done |
 | **Analytics** | A real service instead of the log | Next |
 
 The minified app was tested on the emulator with a test key: main path, rotation, process death, offline restart, backup and restore, and 3,000 random events, without a crash.
@@ -435,7 +435,7 @@ graph LR
 
 | Version | New for the user | Why at this moment |
 |---|---|---|
-| **1.1 For everyone** | The app in French, tested on Android 7, with crashes reported to the team | Fix what excludes people first |
+| **1.1 For everyone** | The app in French, with crashes reported to the team | Fix what excludes people first |
 | **1.2 My favourites** | Sort, search and share favourites, and save a whole album | A lot of value for little work, because favourites already exist |
 | **1.3 Discover** | A "New" badge, an optional notification, recently viewed tracks, and a swipe between tracks | Gives a reason to come back |
 | **2.0 Everywhere** | The same favourites on every device, a tablet layout, and links that open the app | Needs an account and a server, so it comes last |
