@@ -22,6 +22,6 @@ Load all albums from the database as one list, and show them in a lazy grid with
 
 ## Update, 2026-12-24
 
-The [redesign](../design/redesign.md) makes this choice stronger. The first screen now shows 100 albums, and an album has 50 tracks, so no list needs pages. The 5,000 tracks are read only during a search. The code now calls an item of the feed a track, not an album.
+The [design](../design.md) makes this choice stronger. The first screen now shows 100 albums, and an album has 50 tracks, so no list needs pages. The 5,000 tracks are read only during a search. The code now calls an item of the feed a track, not an album.
 
 Numbered pages were also considered. They suit a web page, but on a phone they add taps and hide the position in the list.

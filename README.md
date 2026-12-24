@@ -6,13 +6,14 @@ A native Android app to browse 100 albums and their 5,000 tracks, search them an
 
 | Albums | One album | Track details | Search |
 |---|---|---|---|
-| <img src="docs/screenshots/redesign/albums.png" width="200" alt="Grid of album covers under two tabs and a search field"> | <img src="docs/screenshots/redesign/album.png" width="200" alt="The tracks of one album, each with a heart"> | <img src="docs/screenshots/redesign/details.png" width="200" alt="Large image, title and numbers of one track, with other tracks of its album"> | <img src="docs/screenshots/redesign/search.png" width="200" alt="Tracks whose title contains both typed words"> |
+| <img src="docs/screenshots/albums.png" width="200" alt="Grid of album covers under two tabs and a search field"> | <img src="docs/screenshots/album.png" width="200" alt="The tracks of one album, each with a heart"> | <img src="docs/screenshots/details.png" width="200" alt="Large image, title and numbers of one track, with other tracks of its album"> | <img src="docs/screenshots/search.png" width="200" alt="Tracks whose title contains both typed words"> |
 
 **In short**
 
 - **Kotlin, Jetpack Compose and Spark**, the design system of leboncoin
 - **Seven modules**, with Clean Architecture layers and MVVM
 - **Offline first:** Room feeds the screens, and the network only refreshes it
+- **Accessible:** made for screen readers, large text and imprecise taps, and tested with TalkBack
 - **More than 150 tests** that need no device, and at least 85% coverage of logic, checked on each pull request
 - **A pipeline of AI skills and agents**, where a person approves each design, plan and merge
 
@@ -20,16 +21,17 @@ A native Android app to browse 100 albums and their 5,000 tracks, search them an
 
 1. [Run it](#run-it)
 2. [User journey](#user-journey)
-3. [Architecture](#architecture)
-4. [Data](#data)
-5. [Images with Coil](#images-with-coil)
-6. [Dependency injection with Hilt](#dependency-injection-with-hilt)
-7. [Quality](#quality)
-8. [Release and production](#release-and-production)
-9. [Skills and agents pipeline](#skills-and-agents-pipeline)
-10. [Choices and their cost](#choices-and-their-cost)
-11. [Problems found and fixed](#problems-found-and-fixed)
-12. [More documents](#more-documents)
+3. [Accessibility](#accessibility)
+4. [Architecture](#architecture)
+5. [Data](#data)
+6. [Images with Coil](#images-with-coil)
+7. [Dependency injection with Hilt](#dependency-injection-with-hilt)
+8. [Quality](#quality)
+9. [Release and production](#release-and-production)
+10. [Skills and agents pipeline](#skills-and-agents-pipeline)
+11. [Choices and their cost](#choices-and-their-cost)
+12. [Problems found and fixed](#problems-found-and-fixed)
+13. [More documents](#more-documents)
 
 ## Run it
 
@@ -75,13 +77,31 @@ graph LR
 
 | Undo | Offline, albums saved | Offline, nothing saved | Large text |
 |---|---|---|---|
-| <img src="docs/screenshots/redesign/undo.png" width="200" alt="Empty favourites with a message that offers Undo"> | <img src="docs/screenshots/redesign/update-failed.png" width="200" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/redesign/nothing-saved.png" width="200" alt="Error message with a Try again button"> | <img src="docs/screenshots/redesign/large-text.png" width="200" alt="Search results at 200% text size"> |
+| <img src="docs/screenshots/undo.png" width="200" alt="Empty favourites with a message that offers Undo"> | <img src="docs/screenshots/update-failed.png" width="200" alt="Saved albums with a notice that the update failed"> | <img src="docs/screenshots/nothing-saved.png" width="200" alt="Error message with a Try again button"> | <img src="docs/screenshots/large-text.png" width="200" alt="Search results at 200% text size"> |
 
 The grid has two, three or five columns, depending on the width of the window:
 
 | Landscape | Tablet |
 |---|---|
-| <img src="docs/screenshots/redesign/landscape.png" width="430" alt="Five columns of albums in landscape"> | <img src="docs/screenshots/redesign/tablet.png" width="200" alt="Three columns of albums on a tablet"> |
+| <img src="docs/screenshots/landscape.png" width="430" alt="Five columns of albums in landscape"> | <img src="docs/screenshots/tablet.png" width="200" alt="Three columns of albums on a tablet"> |
+
+## Accessibility
+
+An app is finished only when people with disabilities can use it too. This is what was done for them, and it was tested with **TalkBack**, the screen reader of Android.
+
+| For people who | What the app does |
+|---|---|
+| **Are blind** | Reads an album as one button, "Album #1, 50 tracks", and each heart with the title of its track and its state. Pictures that only decorate are skipped |
+| **Cannot see a change on the screen** | Announces loading, the number of results, a failed update, an empty or missing page, and an image that could not be loaded |
+| **Cannot make a pull gesture** | Gives screen readers a "Refresh albums" action. For everyone, the app also updates by itself, at start and on return after an hour |
+| **Need large text** | Shows whole titles, even at 200% text size on a narrow phone. The layout grows instead of cutting |
+| **Tap with difficulty, or with a tremor** | Makes every target at least 48 dp, never opens or removes a second item after an accidental double tap, and offers Undo for 10 seconds on the Favourites tab |
+| **Do not see colours well** | Never uses colour alone: a favourite is a filled heart, and the others are outlined |
+| **Prefer simple words** | Says what happened and what to do next, with one clear button |
+
+Automated tests check the labels, the announcements, the size of the tabs, the double taps and the whole titles with large text, so an update cannot break them unnoticed.
+
+**Known limits:** the clock on the orange status bar has less contrast than advised for small text (3.5:1 instead of 4.5:1), and the app is only in English for now.
 
 ## Architecture
 
@@ -175,13 +195,13 @@ graph TD
     answer -->|"Offline, error<br/>or empty feed"| keep["Keep the saved albums<br/>Show a notice and Retry"]
 ```
 
-An error can be a server error or broken JSON. The transaction means that the user never sees half an update. An empty feed is accepted only when nothing is saved, because a mistake of the server is more likely than the end of all albums.
+An error can be a server error or broken JSON. The transaction means that the user never sees half an update. An empty feed is accepted only when nothing is saved, because a mistake of the server is more likely than the end of all albums. A broken track is left out, and the others are saved.
 
 If the database itself cannot be read, the app shows an error instead of crashing, and reads again until it works.
 
 ## Images with Coil
 
-- **One image loader for the whole app,** created in [`PhotoApp`](app/src/main/java/fr/leboncoin/androidrecruitmenttestapp/PhotoApp.kt), so an image loaded on one screen is reused on the next.
+- **One image loader for the whole app,** created in [`AlbumsApplication`](app/src/main/java/fr/leboncoin/androidrecruitmenttestapp/AlbumsApplication.kt), so an image loaded on one screen is reused on the next.
 - **Two caches,** in memory and on disk. Images that were already seen can appear offline.
 - **Two sizes:** lists load the thumbnail, and only the details load the large image.
 - **A fixed place for each image,** with an icon until it arrives, so nothing moves under the finger.
@@ -281,6 +301,7 @@ This table is the whole release setup. **Next** means that it is not built yet, 
 | Area | What production needs | State |
 |---|---|---|
 | **Stability** | No crash when offline, on a broken or empty feed, or with an unreadable database | Done |
+| **Broken data** | One unreadable track does not block the update of the others | Done |
 | **Data** | Migrations that keep the saved albums and favourites | Done |
 | **Privacy** | One permission, no tracking service, no secret in the repository | Done |
 | **Security** | HTTPS addresses for the feed and its images, and data from other apps is dropped at start | Done |
@@ -288,11 +309,12 @@ This table is the whole release setup. **Next** means that it is not built yet, 
 | **Signing** | A key read from outside the repository | Done. The final key belongs to the publisher |
 | **Size** | Minification with R8, and no unused resources | Done |
 | **Release in CI** | Build the release version on each pull request | Done |
-| **Identity** | A real app name | Done |
+| **Identity** | A real app name and icon | Done |
+| **Accessibility** | Usable with TalkBack and with large text | Done |
 | **Backup** | Favourites that follow the user to a new phone | Done |
 | **Crash reports** | A service that tells the team about crashes and slow screens | Next |
 | **Real phone** | The release version used on a real phone | Done |
-| **Older phones and TalkBack** | Tests on API 24 and with TalkBack | Next |
+| **Older phones** | Tests on API 24 | Next |
 | **Analytics** | A real service instead of the log | Next |
 
 The minified app was tested on the emulator with a test key: main path, rotation, process death, offline restart, backup and restore, and 3,000 random events, without a crash.
@@ -394,12 +416,13 @@ In my own first versions, found by the final check:
 | An empty answer from the server erased every saved album | It counts as a failed update |
 | A database that cannot be opened crashed the app at each start | Shows the error, and reads again until it works |
 | A double tap on some buttons also opened an album | The first screen ignores the second tap |
+| One track without a title blocked the update of all the others | It is left out, and the others are saved |
 
 ## More documents
 
 - [Architecture, patterns and libraries](docs/architecture.md)
 - [Roadmap](docs/roadmap.md): the next four versions, built around features, and what is left out on purpose
 - [Decision records](docs/adr): Room, no pagination, one activity, favourites and `ETag`
-- [Design specifications](docs/design), one for each feature
+- [Design](docs/design.md): layout, states, interactions and accessibility
 - [All screenshots](docs/screenshots)
 - [The assignment](docs/ASSIGNMENT.md)

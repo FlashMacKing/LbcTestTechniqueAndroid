@@ -41,7 +41,7 @@ Android app that lists albums from a JSON feed. The requirements are in `docs/AS
 | Before submission or release | production-checker, on the final commit |
 
 The user approves the design and the plan. After that, continue until a check fails or the branch is ready.
-A UI feature ends with one commit of final screenshots in `docs/screenshots/<feature>/`.
+`docs/design.md` describes the app as it is, not its history. A UI feature updates it, and ends with one commit of final screenshots in `docs/screenshots/`.
 
 ## Done means
 

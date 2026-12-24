@@ -10,13 +10,13 @@ Read [ux-checklist.md](ux-checklist.md) and [spark.md](spark.md) first. If the r
 ## Design
 
 1. **Understand.** Write one sentence: who has which problem, and when. Say how the user manages today. If the value is weak, recommend not building it and offer something better.
-2. **Look.** Take screenshots of the current screens on the emulator. Read the existing specs in `docs/design/`, and reuse their patterns and words.
+2. **Look.** Take screenshots of the current screens on the emulator. Read `docs/design.md`, and reuse its patterns and words.
 3. **Ask** only the questions that change the design. Recommend an answer for each.
 4. **Explore.** When the layout is a real choice, compare two different directions: what each makes easy, and what it costs. Recommend one. Skip this for a small change.
 5. **Mock up** the recommended direction in portrait with Spark's real values. Use real albums, including the longest title. Add landscape if the layout differs, and the hardest state: empty, error or offline.
 6. **Criticise it yourself** with the checklist, and fix what fails before the user sees it.
 7. **Present** the mockup, the main decision and its cost. Revise until the user approves.
-8. **Save** the spec to `docs/design/<feature>.md`.
+8. **Save** the spec in `docs/design.md`: update the parts that change, and remove what is no longer true.
 
 The spec contains:
 

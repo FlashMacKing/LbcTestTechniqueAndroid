@@ -29,4 +29,4 @@ Each album update replaces every row of the `albums` table. Favourites belong to
 
 ## Update, 2026-12-24
 
-The [redesign](../design/redesign.md) calls an item of the feed a track, so a favourite is a track. The tables are unchanged, and existing favourites remain. The Favourites tab uses a joined query, because it reads only the favourite tracks.
+The [design](../design.md) calls an item of the feed a track, so a favourite is a track. The tables are unchanged, and existing favourites remain. The Favourites tab uses a joined query, because it reads only the favourite tracks.
