@@ -175,6 +175,6 @@ graph LR
 ```
 
 - **Skills are repeatable methods:** `design-screen`, `plan-feature`, `feature-slice`, `fix-bug`, `verify-android`, `write-docs`, `submission-check`.
-- **Agents give an independent check of finished work:** `android-reviewer` reads the code, and `device-tester` runs the app.
+- **Agents give an independent check of finished work:** `android-reviewer` reads the code, `device-tester` runs the app, and `production-checker` compares the release build with the assignment before submission.
 
 Small changes skip the steps they do not need. Each change has its own branch and pull request, which I review and merge myself.
